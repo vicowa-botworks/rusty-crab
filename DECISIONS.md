@@ -250,3 +250,53 @@ claims them.
 Checkpoint: fa36ab63ce0bfe62ab08879c3141f4748aa751e3
 
 Decision: D-0004
+## D-0006 — A null at a scalar position leaves the default, not the null
+
+Question: measuring rusty-crab#44 found the port's loaded value renders an explicit null
+differently from Go: a v2 document whose `agents.defaults.model` is null loads in Go with
+`model_name: ""`, and in the port with `model_name: null`. Where should the port's merge stop
+the null?
+
+State measured before the decision (Go picoclaw `f2ba0c75` -- the conformance fixture's pin,
+whose `pkg/config` is byte-identical to main head -- one process per shape, environment pinned
+the way `cmd/oracle` pins it):
+
+- Go's decoder ignores a null at a scalar position: `encoding/json` sets an interface, pointer,
+  map or slice to nil for a JSON null and every other type is untouched (go's
+  `src/encoding/json/decode.go:93-95`, the store arm at `:904-908`). Measured:
+  `{"version":2,"agents":{"defaults":{"model":null}}}` loads with `model_name: ""`, and
+  `{"version":3,"agents":{"defaults":{"max_tokens":null}}}` keeps the default 32768, not 0.
+- The port's `merge_over` wrote the null through at every position, so the loaded value carried
+  `null` where Go carries the zero value or the default.
+- The corpus cannot see the difference: no case among the 219 puts a null in a config.json
+  (scanned through every op's content), so the replay is silent on it -- which is how the
+  divergence survived to #44.
+- Struct, map and slice positions are different rules, each measured here and none of them
+  changed by this decision: `agents`, `gateway` and `session` are value structs and a null
+  leaves the defaults standing; `channel_list` is a map and a null nils it, but
+  `InitChannelList` refills it, so the loaded value shows the sixteen default channels;
+  `model_list` carries no omitempty, so a document saying `"model_list": null` comes back as
+  `"model_list": null`. The port drops all four keys (`apply_omit` empties a `Null`); the gap
+  is filed as an issue carrying these measurements rather than left to be discovered.
+
+Options:
+
+1. Guard `merge_over` on the schema: a null at a `Schema::Scalar` position is a no-op, and
+   every other position keeps today's wholesale assignment.
+2. Make a null a no-op everywhere.
+3. Keep writing the null through, and record the divergence instead.
+
+Chose: option 1.
+
+Why the tie-break selected it: option 2 changes the map and slice positions, where Go's null
+nils the field. `model_list` carries no omitempty, so Go writes `"model_list": null` back for a
+document that said so; option 2 would instead keep the default list and write thirty models
+Go threw away -- fabricating config the document refused. Option 3 leaves a measured
+divergence in place for a shape the corpus does not grade. Option 1 applies exactly the rule
+Go states, at exactly the kinds Go states it for, and is the only option that fixes #44's
+shape without touching the ungraded ones. The unit test pins the rule with a non-zero default
+(32768), which is what tells "no effect" apart from "zero value".
+
+Checkpoint: session note #45, recorded before the edit.
+
+Decision: D-0006
