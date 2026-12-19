@@ -5912,5 +5912,2610 @@
    "omit": "omitempty"
   }
  ],
- "json_marshaler": true
+ "json_marshaler": true,
+ "env_index": [
+  {
+   "var": "BOT_ID",
+   "path": [
+    "bot_id"
+   ],
+   "go": "BotID",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "wecom"
+   ]
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_ALLOW_READ_OUTSIDE_WORKSPACE",
+   "path": [
+    "agents",
+    "defaults",
+    "allow_read_outside_workspace"
+   ],
+   "go": "AllowReadOutsideWorkspace",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_CONTEXT_MANAGER",
+   "path": [
+    "agents",
+    "defaults",
+    "context_manager"
+   ],
+   "go": "ContextManager",
+   "type": "string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_CONTEXT_MANAGER_CONFIG",
+   "path": [
+    "agents",
+    "defaults",
+    "context_manager_config"
+   ],
+   "go": "ContextManagerConfig",
+   "type": "json.RawMessage",
+   "pass": "root",
+   "parse_note": "the parser reads an unsigned integer and writes it as one raw byte, not as JSON"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_CONTEXT_WINDOW",
+   "path": [
+    "agents",
+    "defaults",
+    "context_window"
+   ],
+   "go": "ContextWindow",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_IMAGE_MODEL",
+   "path": [
+    "agents",
+    "defaults",
+    "image_model"
+   ],
+   "go": "ImageModel",
+   "type": "string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_LLM_RETRY_BACKOFF_SECS",
+   "path": [
+    "agents",
+    "defaults",
+    "llm_retry_backoff_secs"
+   ],
+   "go": "LLMRetryBackoffSecs",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_MAX_LLM_RETRIES",
+   "path": [
+    "agents",
+    "defaults",
+    "max_llm_retries"
+   ],
+   "go": "MaxLLMRetries",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_MAX_MEDIA_SIZE",
+   "path": [
+    "agents",
+    "defaults",
+    "max_media_size"
+   ],
+   "go": "MaxMediaSize",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_MAX_PARALLEL_TURNS",
+   "path": [
+    "agents",
+    "defaults",
+    "max_parallel_turns"
+   ],
+   "go": "MaxParallelTurns",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_MAX_TOKENS",
+   "path": [
+    "agents",
+    "defaults",
+    "max_tokens"
+   ],
+   "go": "MaxTokens",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_MAX_TOOL_ITERATIONS",
+   "path": [
+    "agents",
+    "defaults",
+    "max_tool_iterations"
+   ],
+   "go": "MaxToolIterations",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_MODEL_NAME",
+   "path": [
+    "agents",
+    "defaults",
+    "model_name"
+   ],
+   "go": "ModelName",
+   "type": "string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_PROVIDER",
+   "path": [
+    "agents",
+    "defaults",
+    "provider"
+   ],
+   "go": "Provider",
+   "type": "string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_RESTRICT_TO_WORKSPACE",
+   "path": [
+    "agents",
+    "defaults",
+    "restrict_to_workspace"
+   ],
+   "go": "RestrictToWorkspace",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_SPLIT_ON_MARKER",
+   "path": [
+    "agents",
+    "defaults",
+    "split_on_marker"
+   ],
+   "go": "SplitOnMarker",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_STEERING_MODE",
+   "path": [
+    "agents",
+    "defaults",
+    "steering_mode"
+   ],
+   "go": "SteeringMode",
+   "type": "string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_SUBTURN_PICOCLAW_AGENTS_DEFAULTS_SUBTURN_CONCURRENCY_TIMEOUT_SEC",
+   "path": [
+    "agents",
+    "defaults",
+    "subturn",
+    "concurrency_timeout_sec"
+   ],
+   "go": "ConcurrencyTimeoutSec",
+   "type": "int",
+   "pass": "root",
+   "prefix_note": "the env tag repeats the enclosing envPrefix, so the name read is both joined; the shorter name binds nothing"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_SUBTURN_PICOCLAW_AGENTS_DEFAULTS_SUBTURN_DEFAULT_TIMEOUT_MINUTES",
+   "path": [
+    "agents",
+    "defaults",
+    "subturn",
+    "default_timeout_minutes"
+   ],
+   "go": "DefaultTimeoutMinutes",
+   "type": "int",
+   "pass": "root",
+   "prefix_note": "the env tag repeats the enclosing envPrefix, so the name read is both joined; the shorter name binds nothing"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_SUBTURN_PICOCLAW_AGENTS_DEFAULTS_SUBTURN_DEFAULT_TOKEN_BUDGET",
+   "path": [
+    "agents",
+    "defaults",
+    "subturn",
+    "default_token_budget"
+   ],
+   "go": "DefaultTokenBudget",
+   "type": "int",
+   "pass": "root",
+   "prefix_note": "the env tag repeats the enclosing envPrefix, so the name read is both joined; the shorter name binds nothing"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_SUBTURN_PICOCLAW_AGENTS_DEFAULTS_SUBTURN_MAX_CONCURRENT",
+   "path": [
+    "agents",
+    "defaults",
+    "subturn",
+    "max_concurrent"
+   ],
+   "go": "MaxConcurrent",
+   "type": "int",
+   "pass": "root",
+   "prefix_note": "the env tag repeats the enclosing envPrefix, so the name read is both joined; the shorter name binds nothing"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_SUBTURN_PICOCLAW_AGENTS_DEFAULTS_SUBTURN_MAX_DEPTH",
+   "path": [
+    "agents",
+    "defaults",
+    "subturn",
+    "max_depth"
+   ],
+   "go": "MaxDepth",
+   "type": "int",
+   "pass": "root",
+   "prefix_note": "the env tag repeats the enclosing envPrefix, so the name read is both joined; the shorter name binds nothing"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_SUMMARIZE_MESSAGE_THRESHOLD",
+   "path": [
+    "agents",
+    "defaults",
+    "summarize_message_threshold"
+   ],
+   "go": "SummarizeMessageThreshold",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_SUMMARIZE_TOKEN_PERCENT",
+   "path": [
+    "agents",
+    "defaults",
+    "summarize_token_percent"
+   ],
+   "go": "SummarizeTokenPercent",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_TEMPERATURE",
+   "path": [
+    "agents",
+    "defaults",
+    "temperature"
+   ],
+   "go": "Temperature",
+   "type": "float64",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_TOOL_FEEDBACK_ENABLED",
+   "path": [
+    "agents",
+    "defaults",
+    "tool_feedback",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_TOOL_FEEDBACK_MAX_ARGS_LENGTH",
+   "path": [
+    "agents",
+    "defaults",
+    "tool_feedback",
+    "max_args_length"
+   ],
+   "go": "MaxArgsLength",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_TOOL_FEEDBACK_SEPARATE_MESSAGES",
+   "path": [
+    "agents",
+    "defaults",
+    "tool_feedback",
+    "separate_messages"
+   ],
+   "go": "SeparateMessages",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_AGENTS_DEFAULTS_WORKSPACE",
+   "path": [
+    "agents",
+    "defaults",
+    "workspace"
+   ],
+   "go": "Workspace",
+   "type": "string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_DELTACHAT_ALLOW_CROSSPOST",
+   "path": [
+    "allow_crosspost"
+   ],
+   "go": "AllowCrosspost",
+   "type": "bool",
+   "pass": "channel",
+   "channel_types": [
+    "deltachat"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_DELTACHAT_AVATAR_IMAGE",
+   "path": [
+    "avatar_image"
+   ],
+   "go": "AvatarImage",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "deltachat"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_DELTACHAT_DATA_DIR",
+   "path": [
+    "data_dir"
+   ],
+   "go": "DataDir",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "deltachat"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_DELTACHAT_DISPLAY_NAME",
+   "path": [
+    "display_name"
+   ],
+   "go": "DisplayName",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "deltachat"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_DELTACHAT_EMAIL",
+   "path": [
+    "email"
+   ],
+   "go": "Email",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "deltachat"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_DELTACHAT_INVITE_LINK",
+   "path": [
+    "invite_link"
+   ],
+   "go": "InviteLink",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "deltachat"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_DELTACHAT_PASSWORD",
+   "path": [
+    "password"
+   ],
+   "go": "Password",
+   "type": "SecureString",
+   "pass": "channel",
+   "secret": true,
+   "channel_types": [
+    "deltachat"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_DELTACHAT_RPC_SERVER_PATH",
+   "path": [
+    "rpc_server_path"
+   ],
+   "go": "RPCServerPath",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "deltachat"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_DINGTALK_CLIENT_ID",
+   "path": [
+    "client_id"
+   ],
+   "go": "ClientID",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "dingtalk"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_DINGTALK_CLIENT_SECRET",
+   "path": [
+    "client_secret"
+   ],
+   "go": "ClientSecret",
+   "type": "SecureString",
+   "pass": "channel",
+   "secret": true,
+   "channel_types": [
+    "dingtalk"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_DISCORD_MENTION_ONLY",
+   "path": [
+    "mention_only"
+   ],
+   "go": "MentionOnly",
+   "type": "bool",
+   "pass": "channel",
+   "channel_types": [
+    "discord"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_DISCORD_PROXY",
+   "path": [
+    "proxy"
+   ],
+   "go": "Proxy",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "discord"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_DISCORD_TOKEN",
+   "path": [
+    "token"
+   ],
+   "go": "Token",
+   "type": "SecureString",
+   "pass": "channel",
+   "secret": true,
+   "channel_types": [
+    "discord"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_FEISHU_APP_ID",
+   "path": [
+    "app_id"
+   ],
+   "go": "AppID",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "feishu"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_FEISHU_APP_SECRET",
+   "path": [
+    "app_secret"
+   ],
+   "go": "AppSecret",
+   "type": "SecureString",
+   "pass": "channel",
+   "secret": true,
+   "channel_types": [
+    "feishu"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_FEISHU_ENCRYPT_KEY",
+   "path": [
+    "encrypt_key"
+   ],
+   "go": "EncryptKey",
+   "type": "SecureString",
+   "pass": "channel",
+   "secret": true,
+   "channel_types": [
+    "feishu"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_FEISHU_IS_LARK",
+   "path": [
+    "is_lark"
+   ],
+   "go": "IsLark",
+   "type": "bool",
+   "pass": "channel",
+   "channel_types": [
+    "feishu"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_FEISHU_RANDOM_REACTION_EMOJI",
+   "path": [
+    "random_reaction_emoji"
+   ],
+   "go": "RandomReactionEmoji",
+   "type": "FlexibleStringSlice:[]string",
+   "pass": "channel",
+   "channel_types": [
+    "feishu"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_FEISHU_VERIFICATION_TOKEN",
+   "path": [
+    "verification_token"
+   ],
+   "go": "VerificationToken",
+   "type": "SecureString",
+   "pass": "channel",
+   "secret": true,
+   "channel_types": [
+    "feishu"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_IRC_CHANNELS",
+   "path": [
+    "channels"
+   ],
+   "go": "Channels",
+   "type": "FlexibleStringSlice:[]string",
+   "pass": "channel",
+   "channel_types": [
+    "irc"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_IRC_NICK",
+   "path": [
+    "nick"
+   ],
+   "go": "Nick",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "irc"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_IRC_NICKSERV_PASSWORD",
+   "path": [
+    "nickserv_password"
+   ],
+   "go": "NickServPassword",
+   "type": "SecureString",
+   "pass": "channel",
+   "secret": true,
+   "channel_types": [
+    "irc"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_IRC_PASSWORD",
+   "path": [
+    "password"
+   ],
+   "go": "Password",
+   "type": "SecureString",
+   "pass": "channel",
+   "secret": true,
+   "channel_types": [
+    "irc"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_IRC_SASL_PASSWORD",
+   "path": [
+    "sasl_password"
+   ],
+   "go": "SASLPassword",
+   "type": "SecureString",
+   "pass": "channel",
+   "secret": true,
+   "channel_types": [
+    "irc"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_IRC_SASL_USER",
+   "path": [
+    "sasl_user"
+   ],
+   "go": "SASLUser",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "irc"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_IRC_SERVER",
+   "path": [
+    "server"
+   ],
+   "go": "Server",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "irc"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_IRC_TLS",
+   "path": [
+    "tls"
+   ],
+   "go": "TLS",
+   "type": "bool",
+   "pass": "channel",
+   "channel_types": [
+    "irc"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_IRC_USER",
+   "path": [
+    "user"
+   ],
+   "go": "User",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "irc"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_LINE_CHANNEL_ACCESS_TOKEN",
+   "path": [
+    "channel_access_token"
+   ],
+   "go": "ChannelAccessToken",
+   "type": "SecureString",
+   "pass": "channel",
+   "secret": true,
+   "channel_types": [
+    "line"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_LINE_CHANNEL_SECRET",
+   "path": [
+    "channel_secret"
+   ],
+   "go": "ChannelSecret",
+   "type": "SecureString",
+   "pass": "channel",
+   "secret": true,
+   "channel_types": [
+    "line"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_LINE_WEBHOOK_HOST",
+   "path": [
+    "webhook_host"
+   ],
+   "go": "WebhookHost",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "line"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_LINE_WEBHOOK_PATH",
+   "path": [
+    "webhook_path"
+   ],
+   "go": "WebhookPath",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "line"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_LINE_WEBHOOK_PORT",
+   "path": [
+    "webhook_port"
+   ],
+   "go": "WebhookPort",
+   "type": "int",
+   "pass": "channel",
+   "channel_types": [
+    "line"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_MAIXCAM_HOST",
+   "path": [
+    "host"
+   ],
+   "go": "Host",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "maixcam"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_MAIXCAM_PORT",
+   "path": [
+    "port"
+   ],
+   "go": "Port",
+   "type": "int",
+   "pass": "channel",
+   "channel_types": [
+    "maixcam"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_MATRIX_ACCESS_TOKEN",
+   "path": [
+    "access_token"
+   ],
+   "go": "AccessToken",
+   "type": "SecureString",
+   "pass": "channel",
+   "secret": true,
+   "channel_types": [
+    "matrix"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_MATRIX_HOMESERVER",
+   "path": [
+    "homeserver"
+   ],
+   "go": "Homeserver",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "matrix"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_MATRIX_USER_ID",
+   "path": [
+    "user_id"
+   ],
+   "go": "UserID",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "matrix"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_MQTT_AGENT_ID",
+   "path": [
+    "agent_id"
+   ],
+   "go": "AgentID",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "mqtt"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_MQTT_BROKER",
+   "path": [
+    "broker"
+   ],
+   "go": "Broker",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "mqtt"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_MQTT_CLIENT_ID",
+   "path": [
+    "client_id"
+   ],
+   "go": "ClientID",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "mqtt"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_MQTT_KEEP_ALIVE",
+   "path": [
+    "keep_alive"
+   ],
+   "go": "KeepAlive",
+   "type": "int",
+   "pass": "channel",
+   "channel_types": [
+    "mqtt"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_MQTT_PASSWORD",
+   "path": [
+    "password"
+   ],
+   "go": "Password",
+   "type": "SecureString",
+   "pass": "channel",
+   "secret": true,
+   "channel_types": [
+    "mqtt"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_MQTT_QOS",
+   "path": [
+    "qos"
+   ],
+   "go": "QoS",
+   "type": "int",
+   "pass": "channel",
+   "channel_types": [
+    "mqtt"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_MQTT_TOPIC_PREFIX",
+   "path": [
+    "topic_prefix"
+   ],
+   "go": "TopicPrefix",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "mqtt"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_MQTT_USERNAME",
+   "path": [
+    "username"
+   ],
+   "go": "Username",
+   "type": "SecureString",
+   "pass": "channel",
+   "secret": true,
+   "channel_types": [
+    "mqtt"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_ONEBOT_ACCESS_TOKEN",
+   "path": [
+    "access_token"
+   ],
+   "go": "AccessToken",
+   "type": "SecureString",
+   "pass": "channel",
+   "secret": true,
+   "channel_types": [
+    "onebot"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_ONEBOT_GROUP_TRIGGER_PREFIX",
+   "path": [
+    "group_trigger_prefix"
+   ],
+   "go": "GroupTriggerPrefix",
+   "type": "[]string",
+   "pass": "channel",
+   "channel_types": [
+    "onebot"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_ONEBOT_RECONNECT_INTERVAL",
+   "path": [
+    "reconnect_interval"
+   ],
+   "go": "ReconnectInterval",
+   "type": "int",
+   "pass": "channel",
+   "channel_types": [
+    "onebot"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_ONEBOT_WS_URL",
+   "path": [
+    "ws_url"
+   ],
+   "go": "WSUrl",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "onebot"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_PICO_CLIENT_TOKEN",
+   "path": [
+    "token"
+   ],
+   "go": "Token",
+   "type": "SecureString",
+   "pass": "channel",
+   "secret": true,
+   "channel_types": [
+    "pico_client"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_PICO_CLIENT_URL",
+   "path": [
+    "url"
+   ],
+   "go": "URL",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "pico_client"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_PICO_TOKEN",
+   "path": [
+    "token"
+   ],
+   "go": "Token",
+   "type": "SecureString",
+   "pass": "channel",
+   "secret": true,
+   "channel_types": [
+    "pico"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_QQ_APP_ID",
+   "path": [
+    "app_id"
+   ],
+   "go": "AppID",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "qq"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_QQ_APP_SECRET",
+   "path": [
+    "app_secret"
+   ],
+   "go": "AppSecret",
+   "type": "SecureString",
+   "pass": "channel",
+   "secret": true,
+   "channel_types": [
+    "qq"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_QQ_MAX_BASE64_FILE_SIZE_MIB",
+   "path": [
+    "max_base64_file_size_mib"
+   ],
+   "go": "MaxBase64FileSizeMiB",
+   "type": "int64",
+   "pass": "channel",
+   "channel_types": [
+    "qq"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_QQ_MAX_MESSAGE_LENGTH",
+   "path": [
+    "max_message_length"
+   ],
+   "go": "MaxMessageLength",
+   "type": "int",
+   "pass": "channel",
+   "channel_types": [
+    "qq"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_QQ_SEND_MARKDOWN",
+   "path": [
+    "send_markdown"
+   ],
+   "go": "SendMarkdown",
+   "type": "bool",
+   "pass": "channel",
+   "channel_types": [
+    "qq"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_SLACK_APP_TOKEN",
+   "path": [
+    "app_token"
+   ],
+   "go": "AppToken",
+   "type": "SecureString",
+   "pass": "channel",
+   "secret": true,
+   "channel_types": [
+    "slack"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_SLACK_BOT_TOKEN",
+   "path": [
+    "bot_token"
+   ],
+   "go": "BotToken",
+   "type": "SecureString",
+   "pass": "channel",
+   "secret": true,
+   "channel_types": [
+    "slack"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_TELEGRAM_BASE_URL",
+   "path": [
+    "base_url"
+   ],
+   "go": "BaseURL",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "telegram"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_TELEGRAM_MEDIA_GROUP_DELAY_MS",
+   "path": [
+    "media_group_delay_ms"
+   ],
+   "go": "MediaGroupDelayMS",
+   "type": "int",
+   "pass": "channel",
+   "channel_types": [
+    "telegram"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_TELEGRAM_PROXY",
+   "path": [
+    "proxy"
+   ],
+   "go": "Proxy",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "telegram"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_TELEGRAM_TOKEN",
+   "path": [
+    "token"
+   ],
+   "go": "Token",
+   "type": "SecureString",
+   "pass": "channel",
+   "secret": true,
+   "channel_types": [
+    "telegram"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_TELEGRAM_USE_MARKDOWN_V2",
+   "path": [
+    "use_markdown_v2"
+   ],
+   "go": "UseMarkdownV2",
+   "type": "bool",
+   "pass": "channel",
+   "channel_types": [
+    "telegram"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_VK_GROUP_ID",
+   "path": [
+    "group_id"
+   ],
+   "go": "GroupID",
+   "type": "int",
+   "pass": "channel",
+   "channel_types": [
+    "vk"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_VK_TOKEN",
+   "path": [
+    "token"
+   ],
+   "go": "Token",
+   "type": "SecureString",
+   "pass": "channel",
+   "secret": true,
+   "channel_types": [
+    "vk"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_WEIXIN_ACCOUNT_ID",
+   "path": [
+    "account_id"
+   ],
+   "go": "AccountID",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "weixin"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_WEIXIN_BASE_URL",
+   "path": [
+    "base_url"
+   ],
+   "go": "BaseURL",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "weixin"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_WEIXIN_CDN_BASE_URL",
+   "path": [
+    "cdn_base_url"
+   ],
+   "go": "CDNBaseURL",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "weixin"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_WEIXIN_PROXY",
+   "path": [
+    "proxy"
+   ],
+   "go": "Proxy",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "weixin"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_WEIXIN_TOKEN",
+   "path": [
+    "token"
+   ],
+   "go": "Token",
+   "type": "SecureString",
+   "pass": "channel",
+   "secret": true,
+   "channel_types": [
+    "weixin"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_WHATSAPP_BRIDGE_URL",
+   "path": [
+    "bridge_url"
+   ],
+   "go": "BridgeURL",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "whatsapp",
+    "whatsapp_native"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_WHATSAPP_SESSION_STORE_PATH",
+   "path": [
+    "session_store_path"
+   ],
+   "go": "SessionStorePath",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "whatsapp",
+    "whatsapp_native"
+   ]
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_WHATSAPP_USE_NATIVE",
+   "path": [
+    "use_native"
+   ],
+   "go": "UseNative",
+   "type": "bool",
+   "pass": "channel",
+   "channel_types": [
+    "whatsapp",
+    "whatsapp_native"
+   ]
+  },
+  {
+   "var": "PICOCLAW_DEVICES_ENABLED",
+   "path": [
+    "devices",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_DEVICES_MONITOR_USB",
+   "path": [
+    "devices",
+    "monitor_usb"
+   ],
+   "go": "MonitorUSB",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_EVENTS_LOGGING_ENABLED",
+   "path": [
+    "events",
+    "logging",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_EVENTS_LOGGING_EXCLUDE",
+   "path": [
+    "events",
+    "logging",
+    "exclude"
+   ],
+   "go": "Exclude",
+   "type": "[]string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_EVENTS_LOGGING_INCLUDE",
+   "path": [
+    "events",
+    "logging",
+    "include"
+   ],
+   "go": "Include",
+   "type": "[]string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_EVENTS_LOGGING_INCLUDE_PAYLOAD",
+   "path": [
+    "events",
+    "logging",
+    "include_payload"
+   ],
+   "go": "IncludePayload",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_EVENTS_LOGGING_MIN_SEVERITY",
+   "path": [
+    "events",
+    "logging",
+    "min_severity"
+   ],
+   "go": "MinSeverity",
+   "type": "string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_GATEWAY_HOST",
+   "path": [
+    "gateway",
+    "host"
+   ],
+   "go": "Host",
+   "type": "string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_GATEWAY_HOT_RELOAD",
+   "path": [
+    "gateway",
+    "hot_reload"
+   ],
+   "go": "HotReload",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_GATEWAY_PORT",
+   "path": [
+    "gateway",
+    "port"
+   ],
+   "go": "Port",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_HEARTBEAT_ENABLED",
+   "path": [
+    "heartbeat",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_HEARTBEAT_INTERVAL",
+   "path": [
+    "heartbeat",
+    "interval"
+   ],
+   "go": "Interval",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_LOG_LEVEL",
+   "path": [
+    "gateway",
+    "log_level"
+   ],
+   "go": "LogLevel",
+   "type": "string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_MAX_SEARCH_RESULTS",
+   "path": [
+    "tools",
+    "mcp",
+    "discovery",
+    "max_search_results"
+   ],
+   "go": "MaxSearchResults",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_MEDIA_CLEANUP_ENABLED",
+   "path": [
+    "tools",
+    "media_cleanup",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_MEDIA_CLEANUP_INTERVAL",
+   "path": [
+    "tools",
+    "media_cleanup",
+    "interval_minutes"
+   ],
+   "go": "Interval",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_MEDIA_CLEANUP_MAX_AGE",
+   "path": [
+    "tools",
+    "media_cleanup",
+    "max_age_minutes"
+   ],
+   "go": "MaxAge",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_SKILLS_SEARCH_CACHE_MAX_SIZE",
+   "path": [
+    "tools",
+    "skills",
+    "search_cache",
+    "max_size"
+   ],
+   "go": "MaxSize",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_SKILLS_SEARCH_CACHE_TTL_SECONDS",
+   "path": [
+    "tools",
+    "skills",
+    "search_cache",
+    "ttl_seconds"
+   ],
+   "go": "TTLSeconds",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_ALLOW_READ_PATHS",
+   "path": [
+    "tools",
+    "allow_read_paths"
+   ],
+   "go": "AllowReadPaths",
+   "type": "[]string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_ALLOW_WRITE_PATHS",
+   "path": [
+    "tools",
+    "allow_write_paths"
+   ],
+   "go": "AllowWritePaths",
+   "type": "[]string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_APPEND_FILE_ENABLED",
+   "path": [
+    "tools",
+    "append_file",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_CRON_ALLOW_COMMAND",
+   "path": [
+    "tools",
+    "cron",
+    "allow_command"
+   ],
+   "go": "AllowCommand",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_CRON_COMMAND_ALLOWED_REMOTES",
+   "path": [
+    "tools",
+    "cron",
+    "command_allowed_remotes"
+   ],
+   "go": "CommandAllowedRemotes",
+   "type": "[]string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_CRON_ENABLED",
+   "path": [
+    "tools",
+    "cron",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_CRON_EXEC_TIMEOUT_MINUTES",
+   "path": [
+    "tools",
+    "cron",
+    "exec_timeout_minutes"
+   ],
+   "go": "ExecTimeoutMinutes",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_DISCOVERY_ENABLED",
+   "path": [
+    "tools",
+    "mcp",
+    "discovery",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_DISCOVERY_TTL",
+   "path": [
+    "tools",
+    "mcp",
+    "discovery",
+    "ttl"
+   ],
+   "go": "TTL",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_DISCOVERY_USE_BM25",
+   "path": [
+    "tools",
+    "mcp",
+    "discovery",
+    "use_bm25"
+   ],
+   "go": "UseBM25",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_DISCOVERY_USE_REGEX",
+   "path": [
+    "tools",
+    "mcp",
+    "discovery",
+    "use_regex"
+   ],
+   "go": "UseRegex",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_EDIT_FILE_ENABLED",
+   "path": [
+    "tools",
+    "edit_file",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_EXEC_ALLOW_REMOTE",
+   "path": [
+    "tools",
+    "exec",
+    "allow_remote"
+   ],
+   "go": "AllowRemote",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_EXEC_CUSTOM_ALLOW_PATTERNS",
+   "path": [
+    "tools",
+    "exec",
+    "custom_allow_patterns"
+   ],
+   "go": "CustomAllowPatterns",
+   "type": "[]string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_EXEC_CUSTOM_DENY_PATTERNS",
+   "path": [
+    "tools",
+    "exec",
+    "custom_deny_patterns"
+   ],
+   "go": "CustomDenyPatterns",
+   "type": "[]string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_EXEC_ENABLED",
+   "path": [
+    "tools",
+    "exec",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_EXEC_ENABLE_DENY_PATTERNS",
+   "path": [
+    "tools",
+    "exec",
+    "enable_deny_patterns"
+   ],
+   "go": "EnableDenyPatterns",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_EXEC_TIMEOUT_SECONDS",
+   "path": [
+    "tools",
+    "exec",
+    "timeout_seconds"
+   ],
+   "go": "TimeoutSeconds",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_FILTER_MIN_LENGTH",
+   "path": [
+    "tools",
+    "filter_min_length"
+   ],
+   "go": "FilterMinLength",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_FILTER_SENSITIVE_DATA",
+   "path": [
+    "tools",
+    "filter_sensitive_data"
+   ],
+   "go": "FilterSensitiveData",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_FIND_SKILLS_ENABLED",
+   "path": [
+    "tools",
+    "find_skills",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_I2C_ENABLED",
+   "path": [
+    "tools",
+    "i2c",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_INSTALL_SKILL_ENABLED",
+   "path": [
+    "tools",
+    "install_skill",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_LIST_DIR_ENABLED",
+   "path": [
+    "tools",
+    "list_dir",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_LOAD_IMAGE_ENABLED",
+   "path": [
+    "tools",
+    "load_image",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_MCP_ENABLED",
+   "path": [
+    "tools",
+    "mcp",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_MCP_MAX_INLINE_TEXT_CHARS",
+   "path": [
+    "tools",
+    "mcp",
+    "max_inline_text_chars"
+   ],
+   "go": "MaxInlineTextChars",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_MESSAGE_ENABLED",
+   "path": [
+    "tools",
+    "message",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_MESSAGE_MEDIA_ENABLED",
+   "path": [
+    "tools",
+    "message",
+    "media_enabled"
+   ],
+   "go": "MediaEnabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_SEND_FILE_ENABLED",
+   "path": [
+    "tools",
+    "send_file",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_SEND_TTS_ENABLED",
+   "path": [
+    "tools",
+    "send_tts",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_SERIAL_ENABLED",
+   "path": [
+    "tools",
+    "serial",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_SKILLS_ENABLED",
+   "path": [
+    "tools",
+    "skills",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_SKILLS_GITHUB_BASE_URL",
+   "path": [
+    "tools",
+    "skills",
+    "github",
+    "base_url"
+   ],
+   "go": "BaseURL",
+   "type": "string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_SKILLS_GITHUB_PROXY",
+   "path": [
+    "tools",
+    "skills",
+    "github",
+    "proxy"
+   ],
+   "go": "Proxy",
+   "type": "string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_SKILLS_GITHUB_TOKEN",
+   "path": [
+    "tools",
+    "skills",
+    "github",
+    "token"
+   ],
+   "go": "Token",
+   "type": "SecureString",
+   "pass": "root",
+   "secret": true
+  },
+  {
+   "var": "PICOCLAW_TOOLS_SKILLS_MAX_CONCURRENT_SEARCHES",
+   "path": [
+    "tools",
+    "skills",
+    "max_concurrent_searches"
+   ],
+   "go": "MaxConcurrentSearches",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_SPAWN_ENABLED",
+   "path": [
+    "tools",
+    "spawn",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_SPAWN_STATUS_ENABLED",
+   "path": [
+    "tools",
+    "spawn_status",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_SPI_ENABLED",
+   "path": [
+    "tools",
+    "spi",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_SUBAGENT_ENABLED",
+   "path": [
+    "tools",
+    "subagent",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_BAIDU_API_KEY",
+   "path": [
+    "tools",
+    "web",
+    "baidu_search",
+    "api_key"
+   ],
+   "go": "APIKey",
+   "type": "SecureString",
+   "pass": "root",
+   "secret": true
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_BAIDU_BASE_URL",
+   "path": [
+    "tools",
+    "web",
+    "baidu_search",
+    "base_url"
+   ],
+   "go": "BaseURL",
+   "type": "string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_BAIDU_ENABLED",
+   "path": [
+    "tools",
+    "web",
+    "baidu_search",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_BAIDU_MAX_RESULTS",
+   "path": [
+    "tools",
+    "web",
+    "baidu_search",
+    "max_results"
+   ],
+   "go": "MaxResults",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_BRAVE_API_KEYS",
+   "path": [
+    "tools",
+    "web",
+    "brave",
+    "api_keys"
+   ],
+   "go": "APIKeys",
+   "type": "SecureStrings:[]*SecureString",
+   "pass": "root",
+   "secret": true
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_BRAVE_ENABLED",
+   "path": [
+    "tools",
+    "web",
+    "brave",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_BRAVE_MAX_RESULTS",
+   "path": [
+    "tools",
+    "web",
+    "brave",
+    "max_results"
+   ],
+   "go": "MaxResults",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_DUCKDUCKGO_ENABLED",
+   "path": [
+    "tools",
+    "web",
+    "duckduckgo",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_DUCKDUCKGO_MAX_RESULTS",
+   "path": [
+    "tools",
+    "web",
+    "duckduckgo",
+    "max_results"
+   ],
+   "go": "MaxResults",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_ENABLED",
+   "path": [
+    "tools",
+    "web",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_FETCH_ENABLED",
+   "path": [
+    "tools",
+    "web_fetch",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_FETCH_LIMIT_BYTES",
+   "path": [
+    "tools",
+    "web",
+    "fetch_limit_bytes"
+   ],
+   "go": "FetchLimitBytes",
+   "type": "int64",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_FORMAT",
+   "path": [
+    "tools",
+    "web",
+    "format"
+   ],
+   "go": "Format",
+   "type": "string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_GEMINI_API_KEY",
+   "path": [
+    "tools",
+    "web",
+    "gemini",
+    "api_key"
+   ],
+   "go": "APIKey",
+   "type": "SecureString",
+   "pass": "root",
+   "secret": true
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_GEMINI_ENABLED",
+   "path": [
+    "tools",
+    "web",
+    "gemini",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_GEMINI_MAX_RESULTS",
+   "path": [
+    "tools",
+    "web",
+    "gemini",
+    "max_results"
+   ],
+   "go": "MaxResults",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_GEMINI_MODEL",
+   "path": [
+    "tools",
+    "web",
+    "gemini",
+    "model"
+   ],
+   "go": "Model",
+   "type": "string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_GLM_API_KEY",
+   "path": [
+    "tools",
+    "web",
+    "glm_search",
+    "api_key"
+   ],
+   "go": "APIKey",
+   "type": "SecureString",
+   "pass": "root",
+   "secret": true
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_GLM_BASE_URL",
+   "path": [
+    "tools",
+    "web",
+    "glm_search",
+    "base_url"
+   ],
+   "go": "BaseURL",
+   "type": "string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_GLM_ENABLED",
+   "path": [
+    "tools",
+    "web",
+    "glm_search",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_GLM_MAX_RESULTS",
+   "path": [
+    "tools",
+    "web",
+    "glm_search",
+    "max_results"
+   ],
+   "go": "MaxResults",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_GLM_SEARCH_ENGINE",
+   "path": [
+    "tools",
+    "web",
+    "glm_search",
+    "search_engine"
+   ],
+   "go": "SearchEngine",
+   "type": "string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_KAGI_API_KEYS",
+   "path": [
+    "tools",
+    "web",
+    "kagi",
+    "api_keys"
+   ],
+   "go": "APIKeys",
+   "type": "SecureStrings:[]*SecureString",
+   "pass": "root",
+   "secret": true
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_KAGI_BASE_URL",
+   "path": [
+    "tools",
+    "web",
+    "kagi",
+    "base_url"
+   ],
+   "go": "BaseURL",
+   "type": "string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_KAGI_ENABLED",
+   "path": [
+    "tools",
+    "web",
+    "kagi",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_KAGI_MAX_RESULTS",
+   "path": [
+    "tools",
+    "web",
+    "kagi",
+    "max_results"
+   ],
+   "go": "MaxResults",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_PERPLEXITY_API_KEYS",
+   "path": [
+    "tools",
+    "web",
+    "perplexity",
+    "api_keys"
+   ],
+   "go": "APIKeys",
+   "type": "SecureStrings:[]*SecureString",
+   "pass": "root",
+   "secret": true
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_PERPLEXITY_ENABLED",
+   "path": [
+    "tools",
+    "web",
+    "perplexity",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_PERPLEXITY_MAX_RESULTS",
+   "path": [
+    "tools",
+    "web",
+    "perplexity",
+    "max_results"
+   ],
+   "go": "MaxResults",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_PREFER_NATIVE",
+   "path": [
+    "tools",
+    "web",
+    "prefer_native"
+   ],
+   "go": "PreferNative",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_PRIVATE_HOST_WHITELIST",
+   "path": [
+    "tools",
+    "web",
+    "private_host_whitelist"
+   ],
+   "go": "PrivateHostWhitelist",
+   "type": "FlexibleStringSlice:[]string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_PROVIDER",
+   "path": [
+    "tools",
+    "web",
+    "provider"
+   ],
+   "go": "Provider",
+   "type": "string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_PROXY",
+   "path": [
+    "tools",
+    "web",
+    "proxy"
+   ],
+   "go": "Proxy",
+   "type": "string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_SEARXNG_BASE_URL",
+   "path": [
+    "tools",
+    "web",
+    "searxng",
+    "base_url"
+   ],
+   "go": "BaseURL",
+   "type": "string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_SEARXNG_ENABLED",
+   "path": [
+    "tools",
+    "web",
+    "searxng",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_SEARXNG_MAX_RESULTS",
+   "path": [
+    "tools",
+    "web",
+    "searxng",
+    "max_results"
+   ],
+   "go": "MaxResults",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_SOGOU_ENABLED",
+   "path": [
+    "tools",
+    "web",
+    "sogou",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_SOGOU_MAX_RESULTS",
+   "path": [
+    "tools",
+    "web",
+    "sogou",
+    "max_results"
+   ],
+   "go": "MaxResults",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_TAVILY_API_KEYS",
+   "path": [
+    "tools",
+    "web",
+    "tavily",
+    "api_keys"
+   ],
+   "go": "APIKeys",
+   "type": "SecureStrings:[]*SecureString",
+   "pass": "root",
+   "secret": true
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_TAVILY_BASE_URL",
+   "path": [
+    "tools",
+    "web",
+    "tavily",
+    "base_url"
+   ],
+   "go": "BaseURL",
+   "type": "string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_TAVILY_ENABLED",
+   "path": [
+    "tools",
+    "web",
+    "tavily",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WEB_TAVILY_MAX_RESULTS",
+   "path": [
+    "tools",
+    "web",
+    "tavily",
+    "max_results"
+   ],
+   "go": "MaxResults",
+   "type": "int",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_TOOLS_WRITE_FILE_ENABLED",
+   "path": [
+    "tools",
+    "write_file",
+    "enabled"
+   ],
+   "go": "Enabled",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_VOICE_ECHO_TRANSCRIPTION",
+   "path": [
+    "voice",
+    "echo_transcription"
+   ],
+   "go": "EchoTranscription",
+   "type": "bool",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_VOICE_ELEVENLABS_API_KEY",
+   "path": [
+    "voice",
+    "elevenlabs_api_key"
+   ],
+   "go": "ElevenLabsAPIKey",
+   "type": "string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_VOICE_MODEL_NAME",
+   "path": [
+    "voice",
+    "model_name"
+   ],
+   "go": "ModelName",
+   "type": "string",
+   "pass": "root"
+  },
+  {
+   "var": "PICOCLAW_VOICE_TTS_MODEL_NAME",
+   "path": [
+    "voice",
+    "tts_model_name"
+   ],
+   "go": "TTSModelName",
+   "type": "string",
+   "pass": "root"
+  },
+  {
+   "var": "SECRET",
+   "path": [
+    "secret"
+   ],
+   "go": "Secret",
+   "type": "SecureString",
+   "pass": "channel",
+   "secret": true,
+   "channel_types": [
+    "wecom"
+   ]
+  },
+  {
+   "var": "SEND_THINKING_MESSAGE",
+   "path": [
+    "send_thinking_message"
+   ],
+   "go": "SendThinkingMessage",
+   "type": "bool",
+   "pass": "channel",
+   "channel_types": [
+    "wecom"
+   ]
+  },
+  {
+   "var": "WEBSOCKET_URL",
+   "path": [
+    "websocket_url"
+   ],
+   "go": "WebSocketURL",
+   "type": "string",
+   "pass": "channel",
+   "channel_types": [
+    "wecom"
+   ]
+  }
+ ],
+ "shim_vars": [
+  {
+   "var": "PICOCLAW_CHANNELS_TELEGRAM_STREAMING_ENABLED",
+   "reader": "applyTelegramStreamingEnvCompat"
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_TELEGRAM_STREAMING_MIN_GROWTH_CHARS",
+   "reader": "applyTelegramStreamingEnvCompat"
+  },
+  {
+   "var": "PICOCLAW_CHANNELS_TELEGRAM_STREAMING_THROTTLE_SECONDS",
+   "reader": "applyTelegramStreamingEnvCompat"
+  },
+  {
+   "var": "PICOCLAW_GATEWAY_HOST",
+   "reader": "resolveGatewayHostFromEnv",
+   "tagged": true
+  },
+  {
+   "var": "PICOCLAW_HOME",
+   "reader": "GetHome"
+  },
+  {
+   "var": "PICOCLAW_LOG_LEVEL",
+   "reader": "ResolveGatewayLogLevel",
+   "tagged": true
+  },
+  {
+   "var": "PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_AUTH_TOKEN",
+   "reader": "applySkillsRegistryEnvCompat"
+  },
+  {
+   "var": "PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_BASE_URL",
+   "reader": "applySkillsRegistryEnvCompat"
+  },
+  {
+   "var": "PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_DOWNLOAD_PATH",
+   "reader": "applySkillsRegistryEnvCompat"
+  },
+  {
+   "var": "PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_ENABLED",
+   "reader": "applySkillsRegistryEnvCompat"
+  },
+  {
+   "var": "PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_MAX_RESPONSE_SIZE",
+   "reader": "applySkillsRegistryEnvCompat"
+  },
+  {
+   "var": "PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_MAX_ZIP_SIZE",
+   "reader": "applySkillsRegistryEnvCompat"
+  },
+  {
+   "var": "PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_SEARCH_PATH",
+   "reader": "applySkillsRegistryEnvCompat"
+  },
+  {
+   "var": "PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_SKILLS_PATH",
+   "reader": "applySkillsRegistryEnvCompat"
+  },
+  {
+   "var": "PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_TIMEOUT",
+   "reader": "applySkillsRegistryEnvCompat"
+  },
+  {
+   "var": "PICOCLAW_SKILLS_REGISTRIES_GITHUB_AUTH_TOKEN",
+   "reader": "applySkillsRegistryEnvCompat"
+  },
+  {
+   "var": "PICOCLAW_SKILLS_REGISTRIES_GITHUB_BASE_URL",
+   "reader": "applySkillsRegistryEnvCompat"
+  },
+  {
+   "var": "PICOCLAW_SKILLS_REGISTRIES_GITHUB_ENABLED",
+   "reader": "applySkillsRegistryEnvCompat"
+  },
+  {
+   "var": "PICOCLAW_SKILLS_REGISTRIES_GITHUB_PROXY",
+   "reader": "applySkillsRegistryEnvCompat"
+  }
+ ],
+ "env_passes": [
+  {
+   "name": "root",
+   "site": "LoadConfig (config.go:1518)",
+   "bad_value": "refuse_load"
+  },
+  {
+   "name": "channel",
+   "site": "InitChannelList (config_channel.go:750)",
+   "bad_value": "ignore",
+   "entry_required": true
+  }
+ ]
 }
