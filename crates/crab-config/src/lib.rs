@@ -2063,6 +2063,26 @@ fn upsert(entries: &mut Vec<(String, Doc)>, key: &str, value: Doc) {
 ///
 /// A slice replaces too, for the same reason: the decoder assigns rather than appends.
 fn merge_over(base: &mut Doc, overlay: &Doc, schema: &Schema) {
+    // Go's decoder ignores a null at a scalar position: `encoding/json` sets an
+    // interface, pointer, map or slice to nil for a JSON null and for every other
+    // type the null has no effect -- "Because null is often used in JSON to mean
+    // 'not present', unmarshaling a JSON null into any other Go type has no effect"
+    // (go's `src/encoding/json/decode.go:93-95`, the store arm at `:904-908`).
+    // Decoding into a populated struct, the field keeps the value the struct already
+    // had: measured, a document saying `{"agents":{"defaults":{"max_tokens":null}}}`
+    // comes back with the default 32768, not 0. A port that writes the null through
+    // loads a document Go loads and then hands the next stage a null where Go hands
+    // a value -- on the `agents.defaults.model` -> `model_name` migration
+    // (rusty-crab#44) that is the shape a null `model` takes.
+    //
+    // Map and slice positions keep the wholesale assignment below, and struct
+    // positions too: there Go's null nils the field (`decode.go:905-906`), and how
+    // the port's `Null` renders against that nil has not been measured -- no corpus
+    // case puts a null at such a position -- so changing it without that measurement
+    // would be speculation. The gap is filed rather than left to be discovered.
+    if matches!(overlay, Doc::Null) && matches!(schema, Schema::Scalar { .. }) {
+        return;
+    }
     let both_objects = base.as_object_mut().is_some() && overlay.as_object().is_some();
     if both_objects {
         if matches!(schema, Schema::Struct { .. }) {
@@ -2894,6 +2914,34 @@ mod tests {
         assert_eq!(
             base.path(&["list"]).and_then(Doc::as_array).expect("list")[0].to_compact_json(),
             r#"{"zzz":1}"#
+        );
+    }
+
+    /// Go's decoder ignores a null at a scalar position (`decode.go:904-908`: only
+    /// interface, pointer, map and slice are set to nil; a null into any other type
+    /// "has no effect"), so decoding into a populated struct keeps the value the
+    /// struct already had. rusty-crab#44 measured the document-side consequence: a
+    /// migrated document that moved a null `model` into `model_name` must come back
+    /// with the defaults' values, not with nulls. The `max_tokens` half is the
+    /// load-bearing one -- it tells "no effect" apart from "zero value".
+    #[test]
+    fn a_null_at_a_scalar_position_leaves_the_default() {
+        let mut base =
+            from_json(r#"{"agents":{"defaults":{"model_name":"","max_tokens":32768}}}"#).into_doc();
+        let overlay = from_json(r#"{"agents":{"defaults":{"model_name":null,"max_tokens":null}}}"#)
+            .into_doc();
+        merge_over(&mut base, &overlay, &config_schema());
+        assert_eq!(
+            base.path(&["agents", "defaults", "model_name"])
+                .map(Doc::to_compact_json),
+            Some(r#""""#.to_string()),
+            "the default survives the null"
+        );
+        assert_eq!(
+            base.path(&["agents", "defaults", "max_tokens"])
+                .and_then(Doc::as_i64),
+            Some(32768),
+            "a non-zero default survives the null"
         );
     }
 
