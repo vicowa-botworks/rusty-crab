@@ -250,3 +250,108 @@ claims them.
 Checkpoint: fa36ab63ce0bfe62ab08879c3141f4748aa751e3
 
 Decision: D-0004
+## D-0006 — A null at a scalar position leaves the default, not the null
+
+Question: measuring rusty-crab#44 found the port's loaded value renders an explicit null
+differently from Go: a v2 document whose `agents.defaults.model` is null loads in Go with
+`model_name: ""`, and in the port with `model_name: null`. Where should the port's merge stop
+the null?
+
+State measured before the decision (Go picoclaw `f2ba0c75` -- the conformance fixture's pin,
+whose `pkg/config` is byte-identical to main head -- one process per shape, environment pinned
+the way `cmd/oracle` pins it):
+
+- Go's decoder ignores a null at a scalar position: `encoding/json` sets an interface, pointer,
+  map or slice to nil for a JSON null and every other type is untouched (go's
+  `src/encoding/json/decode.go:93-95`, the store arm at `:904-908`). Measured:
+  `{"version":2,"agents":{"defaults":{"model":null}}}` loads with `model_name: ""`, and
+  `{"version":3,"agents":{"defaults":{"max_tokens":null}}}` keeps the default 32768, not 0.
+- The port's `merge_over` wrote the null through at every position, so the loaded value carried
+  `null` where Go carries the zero value or the default.
+- The corpus cannot see the difference: no case among the 219 puts a null in a config.json
+  (scanned through every op's content), so the replay is silent on it -- which is how the
+  divergence survived to #44.
+- Struct, map and slice positions are different rules, each measured here and none of them
+  changed by this decision: `agents`, `gateway` and `session` are value structs and a null
+  leaves the defaults standing; `channel_list` is a map and a null nils it, but
+  `InitChannelList` refills it, so the loaded value shows the sixteen default channels;
+  `model_list` carries no omitempty, so a document saying `"model_list": null` comes back as
+  `"model_list": null`. The port drops all four keys (`apply_omit` empties a `Null`); the gap
+  is filed as an issue carrying these measurements rather than left to be discovered.
+
+Options:
+
+1. Guard `merge_over` on the schema: a null at a `Schema::Scalar` position is a no-op, and
+   every other position keeps today's wholesale assignment.
+2. Make a null a no-op everywhere.
+3. Keep writing the null through, and record the divergence instead.
+
+Chose: option 1.
+
+Why the tie-break selected it: option 2 changes the map and slice positions, where Go's null
+nils the field. `model_list` carries no omitempty, so Go writes `"model_list": null` back for a
+document that said so; option 2 would instead keep the default list and write thirty models
+Go threw away -- fabricating config the document refused. Option 3 leaves a measured
+divergence in place for a shape the corpus does not grade. Option 1 applies exactly the rule
+Go states, at exactly the kinds Go states it for, and is the only option that fixes #44's
+shape without touching the ungraded ones. The unit test pins the rule with a non-zero default
+(32768), which is what tells "no effect" apart from "zero value".
+
+Correction, measured after the commit and recorded as rusty-crab#46: the port-side sentence
+above is inaccurate. The port does not drop all four keys -- `apply_omit` renders a `Null` as
+the literal `null` where the field carries no omitempty (`agents`, `gateway`,
+`channel_list`) and omits it where one does (`session`), and `model_list` already matched Go
+(`"model_list": null`); Go keeps the defaults at all four. The decision -- the scalar-only
+guard -- and its measurements stand; the filed gap is rusty-crab#46, which carries the
+two-sided table.
+
+Checkpoint: session note #45, recorded before the edit.
+
+Decision: D-0006
+
+## D-0007 — #44's pins are in-crate tests; the corpus case is deferred to a tracked oracle issue
+
+Question: rusty-crab#44 asks for conformance pins on the `agents.defaults.model` ->
+`model_name` migration. The corpus carries no case that touches the key (0 of 219, scanned
+through every op's content), and the oracle that authors corpus cases (`cmd/oracle`) has no
+case family that could emit it. Pin in-crate and defer the corpus, or hold the delivery until
+the fixture carries the case?
+
+State measured before the decision:
+
+- 0 of the 219 fixture cases place `agents.defaults.model` in any op's content, so nothing on
+  the fixture grades any shape of the key -- neither the rename nor its refusals.
+- The oracle's case families are authored on the picoclaw side (the `feat/oracle-*-cases`
+  branches); emitting a document that carries the key needs a new picoclaw-side family first.
+  The split between oracle-side work and the fixture bump is the one #32 recorded when it
+  deferred `bindings` corpus coverage: one corpus change at a time, on its own commit.
+- The in-crate precedent is exact: #32's `legacy_bindings.rs` and #33's `agent_model_save.rs`
+  are both integration tests driving the public `load`/`save` pair over shapes the corpus does
+  not carry, with the deferral stated in the file header and on the PR.
+- Go's behavior was measured one process per shape at `f2ba0c75` before the tests were written
+  (the rename at every ladder step, both keys present, a null model, the non-string refusals,
+  the v3 one-way door, and the no-op shapes), and the port was run against the same shapes:
+  every pin passed except a null at a scalar position, fixed under D-0006.
+
+Options:
+
+1. Ship `crates/crab-config/tests/agent_defaults_model.rs` as the only pins, and file the
+   oracle-side gap (no case family emits the key) as an issue on vicowa-botworks/picoclaw
+   carrying the measurement table, so the fixture bump has a tracked source.
+2. Hold #44 until the fixture carries the case.
+3. Hand-write the corpus case into the fixture without the oracle work.
+
+Chose: option 1.
+
+Why the tie-break selected it: option 2 leaves the implemented-and-wired migration unpinned
+while the oracle work schedules itself, and the migration is already on the port's load path --
+the pin is the gap, not the feature. Option 3 inverts the fixture's contract: the corpus
+records recorded Go behaviour, and a hand-written case is a claim about Go that nobody measured
+end-to-end through the generator; #32's deferral is the repository's own answer to this shape.
+Option 1 pins every measured shape today -- including the four refusals and the one-way door,
+which no fixture bump is required to cover -- and hands the corpus work an issue carrying the
+measurements rather than a TODO.
+
+Checkpoint: session note #45, recorded before the tests were written.
+
+Decision: D-0007
