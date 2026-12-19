@@ -194,3 +194,59 @@ read could not.
 Checkpoint: 590b5cdcfbe5083cd0be6a4a70e74c88a70e918f
 
 Decision: D-0003
+
+## D-0004 — Retire #39 as superseded, with the evidence on its face
+
+Question: PR #39 is APPROVED and MERGEABLE, but its only check is red and no unit on this
+machine can push to its head branch (D-0003). Leave it open with a pointer, or close it
+as superseded?
+
+State measured before the decision:
+
+- #39's check cannot turn green: its CI run (43797278188 at e194f1d) is FAILURE, and the
+  only way to re-run it is a push to that head, which the broker refuses by prefix policy
+  (audit afcefd7caeac). GitHub does not move a pull request's head branch.
+- The supervisor's merge path re-reads reviewDecision, mergeable, mergeStateStatus and
+  every check at the merge and refuses unless all four still say yes — so #39 would be
+  refused forever on a red that is permanent. It is an artifact no actor can resolve:
+  units cannot push to it, the supervisor will not merge it.
+- The successor exists and is green: #43, branch `agent/conformance-env-load` at 5233aa8,
+  carries this work plus the merge and the finding #1 correction; its CI run 50515426075
+  reports conclusion success on that exact headSha, read back through the broker.
+- Repository precedent: #21 was closed as superseded with a full evidence comment — what
+  replaces it, what was measured, and the branch left on the remote for reachability.
+- A gap recorded, not guessed: #39's author is not readable through this broker's verb
+  set (pr-view carries no author field), so the closure rests on the artifact's
+  provenance — agent-run commit, agent-run branch, supervisor-dispatched tick — and on
+  the reversibility of pr-reopen, not on a read-back of authorship.
+
+Options:
+
+1. Comment the evidence on #39 — the boundary, the receipts, the successor's number, and
+   the credentialed-machine route to keep #39 if a maintainer prefers it — then close it
+   as superseded.
+2. Leave #39 open with a pointer comment only.
+3. Close #39 with no successor and no evidence. Refused outright: the broker's own
+   pr-close contract says a close that needs an explanation gets a comment first, and a
+   closure without a successor would strand the work.
+
+Chose: option 1.
+
+Why the tie-break selected it: leaving the PR open keeps alive an artifact that cannot
+proceed, and every queue read of it (a checks-failing state) dispatches a tick to meet
+the same broker wall — the loop the factory exists to end (rule 3: refuse rather than
+proceed toward a state that cannot advance). The close is reversible (rule 5): pr-reopen
+exists, the branch stays on the remote reachable, and the comment carries the exact route
+back — reopen, then fast-forward the head from a machine the prefix policy admits, or let
+#43 land and leave it. The repository's own history takes this option (rule 6): #21 set
+the shape. The approval is not destroyed: it stays readable on the closed PR, and its one
+merge-time demand — finding #1 — is satisfied on the successor's face.
+
+Sequencing, per the escalation pattern: the successor PR exists and its number is
+nameable before #39 receives the pointer; this record is committed before the writes it
+authorizes (the comment and the close), and both writes are read back before anything
+claims them.
+
+Checkpoint: fa36ab63ce0bfe62ab08879c3141f4748aa751e3
+
+Decision: D-0004
