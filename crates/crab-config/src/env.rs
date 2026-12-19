@@ -1,7 +1,10 @@
 //! The `env.Parse` binding and the `PICOCLAW_*` compat shims.
 //!
-//! Go's `LoadConfig` reads the environment in two places and through four shims, and this
-//! module is the port of all of it. The two `env.Parse` calls are driven by the `env_index`
+//! Go's `LoadConfig` reads the environment in two places and through compatibility shims.
+//! This module ports the two `env.Parse` passes, the telegram streaming shim and the
+//! gateway-host resolver; the skills-registry compat shim is the one piece not ported
+//! (docs/DIVERGENCES.md records why), and it remains under issue #17. The two `env.Parse`
+//! calls are driven by the `env_index`
 //! table the analyzer emits (see `schema.json`): one row per `env:`-tagged field, carrying
 //! the variable name, the JSON path the field occupies, the Go type the parser targets, and
 //! -- for a channel field -- the channel types whose settings struct carries it. The port
@@ -11,8 +14,10 @@
 //! ## The two passes, and why they disagree
 //!
 //! `env.Parse(cfg)` in `LoadConfig` (config.go:1518) binds the root rows and **refuses the
-//! load** on a value it cannot parse: the error is `invalid environment configuration: ...`
-//! and nothing after it runs. The per-channel `env.Parse(target)` in `InitChannelList`
+//! load** on a value it cannot parse: Go returns the library's error verbatim -- `config.go:1519`
+//! is `return nil, err`, and no wrapper sentence exists in picoclaw -- and nothing after it
+//! runs. The port's own aggregate wording is not yet conformance-grade (issue #17). The
+//! per-channel `env.Parse(target)` in `InitChannelList`
 //! (config_channel.go:750) binds the channel rows and **swallows** the same error, so a bad
 //! value leaves that one field at its decoded value and the load succeeds. The table's
 //! `pass` column is the whole difference; [`apply_root_pass`] and [`apply_channel_pass`] are
@@ -398,7 +403,7 @@ pub fn apply_telegram_streaming_shim(settings: &mut Doc, lookup: Lookup) {
 // The gateway host shim.
 // ---------------------------------------------------------------------------
 
-/// `resolveGatewayHostFromEnv` (gateway.go:53), called with the host the file gave -- the
+/// `resolveGatewayHostFromEnv` (gateway.go:54), called with the host the file gave -- the
 /// value before `env.Parse` had a chance to overwrite it. When `PICOCLAW_GATEWAY_HOST` is
 /// set to something non-blank it wins; otherwise the file's host stands. Either way the
 /// result is normalized, and a blank-after-normalize input falls back to the default host
@@ -416,6 +421,13 @@ pub fn resolve_gateway_host(base_host: &str, lookup: Lookup) -> Result<String, S
         None => base_host.to_string(),
     };
     normalize_gateway_host_input(&host)
+}
+
+/// Write the resolver's answer at `gateway.host`, the path the Go struct field occupies.
+/// `load` calls this with the resolved host, in Go's position: after the turn profile,
+/// before the expansion (config.go:1529).
+pub fn write_gateway_host(document: &mut Doc, host: &str) {
+    set_path(document, &["gateway", "host"], Doc::String(host.into()));
 }
 
 /// `normalizeGatewayHostInput`: trim, fall back to the default host and then `localhost`,
@@ -478,7 +490,7 @@ mod tests {
     use super::*;
     use std::collections::HashMap;
 
-    fn lookup_for(map: &HashMap<&str, &str>) -> impl Fn(&str) -> Option<String> + '_ {
+    fn lookup_for<'a>(map: &'a HashMap<&'a str, &'a str>) -> impl Fn(&str) -> Option<String> + 'a {
         move |key: &str| map.get(key).map(|v| (*v).to_string())
     }
 
@@ -575,7 +587,7 @@ mod tests {
         map.insert("PICOCLAW_AGENTS_DEFAULTS_MAX_TOKENS", "100");
         map.insert("PICOCLAW_AGENTS_DEFAULTS_PROVIDER", "anthropic");
         let lookup = lookup_for(&map);
-        assert!(apply_root_pass(&mut doc, table(), lookup).is_ok());
+        assert!(apply_root_pass(&mut doc, table(), &lookup).is_ok());
         assert_eq!(
             doc.path(&["agents", "defaults", "max_tokens"]),
             Some(&Doc::Int(100))
@@ -589,7 +601,7 @@ mod tests {
         let mut map = HashMap::new();
         map.insert("PICOCLAW_AGENTS_DEFAULTS_MAX_TOKENS", "not-a-number");
         let lookup = lookup_for(&map);
-        let err = apply_root_pass(&mut doc, table(), lookup).unwrap_err();
+        let err = apply_root_pass(&mut doc, table(), &lookup).unwrap_err();
         assert!(err.contains("PICOCLAW_AGENTS_DEFAULTS_MAX_TOKENS"), "{err}");
     }
 
@@ -601,7 +613,7 @@ mod tests {
         )]);
         let map = HashMap::new();
         let lookup = lookup_for(&map);
-        assert!(apply_root_pass(&mut doc, table(), lookup).is_ok());
+        assert!(apply_root_pass(&mut doc, table(), &lookup).is_ok());
         assert_eq!(
             doc.path(&["gateway", "host"]),
             Some(&Doc::String("fromfile".into()))
@@ -610,7 +622,7 @@ mod tests {
         let mut map = HashMap::new();
         map.insert("PICOCLAW_GATEWAY_HOST", "");
         let lookup = lookup_for(&map);
-        assert!(apply_root_pass(&mut doc, table(), lookup).is_ok());
+        assert!(apply_root_pass(&mut doc, table(), &lookup).is_ok());
         assert_eq!(
             doc.path(&["gateway", "host"]),
             Some(&Doc::String("fromfile".into()))
@@ -628,7 +640,7 @@ mod tests {
         map.insert("PICOCLAW_CHANNELS_TELEGRAM_BASE_URL", "https://example.com");
         map.insert("PICOCLAW_CHANNELS_TELEGRAM_MEDIA_GROUP_DELAY_MS", "oops");
         let lookup = lookup_for(&map);
-        apply_channel_pass(&mut settings, "telegram", table(), lookup);
+        apply_channel_pass(&mut settings, "telegram", table(), &lookup);
         assert_eq!(
             settings.get("base_url"),
             Some(&Doc::String("https://example.com".into()))
@@ -643,9 +655,9 @@ mod tests {
         map.insert("PICOCLAW_CHANNELS_TELEGRAM_TOKEN", "tele");
         let lookup = lookup_for(&map);
         // A discord channel does not carry the telegram row, so its token is untouched.
-        apply_channel_pass(&mut settings, "discord", table(), lookup);
+        apply_channel_pass(&mut settings, "discord", table(), &lookup);
         assert_eq!(settings.get("token"), Some(&Doc::String("x".into())));
-        apply_channel_pass(&mut settings, "telegram", table(), lookup);
+        apply_channel_pass(&mut settings, "telegram", table(), &lookup);
         assert_eq!(settings.get("token"), Some(&Doc::String("tele".into())));
     }
 
@@ -662,7 +674,7 @@ mod tests {
         map.insert("PICOCLAW_CHANNELS_TELEGRAM_STREAMING_ENABLED", "true");
         map.insert("PICOCLAW_CHANNELS_TELEGRAM_STREAMING_THROTTLE_SECONDS", "3");
         let lookup = lookup_for(&map);
-        apply_telegram_streaming_shim(&mut settings, lookup);
+        apply_telegram_streaming_shim(&mut settings, &lookup);
         assert_eq!(
             settings.path(&["streaming", "enabled"]),
             Some(&Doc::Bool(true))
@@ -680,7 +692,7 @@ mod tests {
         let mut map = HashMap::new();
         map.insert("PICOCLAW_CHANNELS_TELEGRAM_STREAMING_ENABLED", "");
         let lookup = lookup_for(&map);
-        apply_telegram_streaming_shim(&mut settings, lookup);
+        apply_telegram_streaming_shim(&mut settings, &lookup);
         assert_eq!(
             settings.path(&["streaming", "enabled"]),
             Some(&Doc::Bool(true))
@@ -693,11 +705,11 @@ mod tests {
         let lookup = lookup_for(&empty);
         // Unset: the file's host stands, normalized. `localhost` is already canonical.
         assert_eq!(
-            resolve_gateway_host("localhost", lookup).unwrap(),
+            resolve_gateway_host("localhost", &lookup).unwrap(),
             "localhost"
         );
         assert_eq!(
-            resolve_gateway_host("  LocalHost  ", lookup).unwrap(),
+            resolve_gateway_host("  LocalHost  ", &lookup).unwrap(),
             "localhost"
         );
 
@@ -705,7 +717,7 @@ mod tests {
         map.insert("PICOCLAW_GATEWAY_HOST", "0.0.0.0");
         let lookup = lookup_for(&map);
         assert_eq!(
-            resolve_gateway_host("localhost", lookup).unwrap(),
+            resolve_gateway_host("localhost", &lookup).unwrap(),
             "0.0.0.0"
         );
 
@@ -714,7 +726,7 @@ mod tests {
         map.insert("PICOCLAW_GATEWAY_HOST", "   ");
         let lookup = lookup_for(&map);
         assert_eq!(
-            resolve_gateway_host("example.com", lookup).unwrap(),
+            resolve_gateway_host("example.com", &lookup).unwrap(),
             "example.com"
         );
 
@@ -722,13 +734,13 @@ mod tests {
         let mut map = HashMap::new();
         map.insert("PICOCLAW_GATEWAY_HOST", "a,LocalHost,a,localhost");
         let lookup = lookup_for(&map);
-        assert_eq!(resolve_gateway_host("", lookup).unwrap(), "a,localhost");
+        assert_eq!(resolve_gateway_host("", &lookup).unwrap(), "a,localhost");
 
         // An empty entry is the refusal.
         let mut map = HashMap::new();
         map.insert("PICOCLAW_GATEWAY_HOST", "a,,b");
         let lookup = lookup_for(&map);
-        assert!(resolve_gateway_host("localhost", lookup).is_err());
+        assert!(resolve_gateway_host("localhost", &lookup).is_err());
     }
 
     #[test]

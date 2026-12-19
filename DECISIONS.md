@@ -402,3 +402,68 @@ measurements rather than a TODO.
 Checkpoint: session note #45, recorded before the tests were written.
 
 Decision: D-0007
+
+## D-0009 — The env skeleton ships wired where Go wires it; what stays out is recorded
+
+Question: the supervisor-quarantined skeleton (08a270a) restores the env binding half-built:
+the root-pass refusal carries an `invalid environment configuration` wrapper that exists in
+neither picoclaw nor caarlos0/env, the gateway-host resolver is dead code (three errors under
+the gate's `-D warnings`), the env tests' lookup helper does not compile -- the same lint
+that refused the dead code masked it -- and six comments across `env.rs` and `lib.rs` point
+at DIVERGENCES.md records that do not exist, while the one entry the skeleton's own code had
+closed (the Telegram streaming shim) still stands. How does the branch reach the gate?
+
+State measured before the decision:
+
+- Go returns the env library's error verbatim: `pkg/config/config.go:1519` is `return nil,
+  err`, and the wrapper text the skeleton carried has zero hits across picoclaw and the
+  cached caarlos0/env v11.4.1 source.
+- The gateway-host wiring is a three-line shape in Go: capture the file's host before
+  `env.Parse` (`config.go:1516`), resolve after the turn profile (`:1529`), and wrap the
+  refusal -- `invalid gateway host: %w` at `:1531` is the one wrapper in this family that
+  picoclaw does carry. The generated schema carries `PICOCLAW_GATEWAY_HOST` twice, matching
+  the shape: a root row (path `gateway.host`, `schema.json:7253`) and a `shim_vars` row
+  (`:8442`, `reader: resolveGatewayHostFromEnv`, `tagged: true`).
+- The port's resolver already mirrors Go's: the name path matches `parseHostToken`
+  (`pkg/netbind/netbind.go:451`: `canonical: host`, key case-folded) and both refusal strings
+  match Go's exactly (`:426`, `:445` `host cannot be empty`; `:454` `host list contains an
+  empty entry`). The one gap -- IP-literal canonicalisation via `net.ParseIP` -- is recorded
+  in DIVERGENCES.md by this decision.
+- The corpus grades only plain hostnames: every gateway host in the 219-case fixture is
+  `localhost`, so wiring the resolver is an identity on the graded surface. Verified after
+  the fact: 219 of 219 cases match Go byte for byte, and the fixture guard that panics on an
+  empty case list (`conformance/src/lib.rs:101`) proves the replay ran.
+- The Telegram streaming shim the skeleton wires at `channels.rs:158` covers all three
+  variables Go's shim reads (`config_channel.go:753`, the function at `:768`), so DIVERGENCES
+  entry #7 is stale and is removed; the file's own rule against keeping a closed entry -- the
+  harness states it of `KNOWN_UNPORTED`, `tests/conformance.rs:322` -- is what says so.
+- The five records the comments pointed at were each measured before being written: the
+  skills-registry shim's materialisation (`config.go:1521`), the float grammar's three
+  divergent acceptances (one probe per input, both toolchains), the credential resolver's
+  `enc://`/`file://` split (`config_struct.go:280`, `:301`, `:319`), `GetHome()`'s
+  precedence (`envkeys.go:46`), and the IP-literal canonicalisation above.
+- D-0008 belongs to the #46 null-position work per the session record and no ref carries its
+  entry yet, so this entry is D-0009, hand-allocated from the union per the standing rule.
+
+Options:
+
+1. Wire the resolver where Go wires it, delete the fabricated wrapper, fix the test helper,
+   remove DIVERGENCES #7, and record the five divergences the code's comments claimed but
+   the file never carried.
+2. Silence the dead code with `#[allow(dead_code)]` and keep the wrapper. Refused: the gate
+   runs `-D warnings`, a suppression is not a port, and the wrapper contradicts the measured
+   Go (first bullet).
+3. Drop the branch and open the pull request saying so. Refused: the failures were unfinished
+   work, not wrong work -- the surface is sound, the gate is reachable, and a drop that lives
+   only in a local log counts as nothing delivered.
+
+Chose: option 1.
+
+Why the tie-break selected it: the corpus is the arbiter, and wiring at Go's position is the
+only option the corpus can check. Suppression and fabrication are unchecked by construction;
+the wiring is checked by 219 of 219 cases and by the resolver's own unit test, which the
+test-helper fix brought back to compiling.
+
+Checkpoint: 82a7add, recorded before the disposition.
+
+Decision: D-0009

@@ -164,9 +164,15 @@ pub enum Error {
     /// whitespace or a stray slash, an unknown `tool_schema_transform`. Prefixed with
     /// Go's `model_list[i]: `, where `i` counts the *expanded* list.
     ModelList(String),
-    /// `env.Parse(cfg)`'s refusal: the environment carries a value that cannot be parsed
-    /// into a tagged field's type. Go's sentence is `invalid environment configuration: ...`,
-    /// wrapping the library's aggregate of every field that failed.
+    /// The environment's refusals of a load. The `env.Parse(cfg)` one: the environment
+    /// carries a value that cannot be parsed into a tagged field's type -- Go returns the
+    /// library's error verbatim (`config.go:1519` is `return nil, err`, and the wrapper text
+    /// an earlier draft of this port carried exists in neither picoclaw nor caarlos0/env),
+    /// so the variant carries the port's own aggregate of the failed rows; the aggregate's
+    /// wording is not yet conformance-grade, because the library's `AggregateError` names the
+    /// Go struct field and its reflect type and the schema dump's rows carry neither
+    /// (issue #17). The gateway-host shim's refusal: Go wraps that one -- `invalid gateway
+    /// host: %w` at config.go:1531 -- and the wrapper rides with it.
     Env(String),
     Io(String),
 }
@@ -536,17 +542,38 @@ pub fn load(path: &Path, home: &str) -> Result<Config, Error> {
     // deliberately not ported; it materialises the clawhub/github registry entries even with
     // the environment cleared, so a partial port would change the loaded value on cases the
     // corpus already grades. Recorded in DIVERGENCES.md with the reason.
+    // Go captures the file's host before `env.Parse` (`gatewayHostBeforeEnv :=
+    // cfg.Gateway.Host`, config.go:1516): the root pass binds `PICOCLAW_GATEWAY_HOST`
+    // itself, and the shim below resolves from the value the file gave, not the one the
+    // root pass wrote.
+    let gateway_host_before = merged
+        .path(&["gateway", "host"])
+        .and_then(Doc::as_str)
+        .unwrap_or_default()
+        .to_string();
+
     let env_lookup = &|key: &str| std::env::var(key).ok();
     let mut validation = match env::apply_root_pass(&mut merged, env::env_table(), env_lookup) {
         Ok(()) => channels::init_channel_list(&mut merged, &config_schema(), env_lookup),
-        Err(reason) => Err(Error::Env(format!(
-            "invalid environment configuration: {reason}"
-        ))),
+        Err(reason) => Err(Error::Env(reason)),
     };
 
     // `ValidateTurnProfile`, in Go's position -- after the channel list, before the expansion.
     if validation.is_ok() {
         validation = validate::turn_profile(&merged);
+    }
+
+    // `resolveGatewayHostFromEnv`, in Go's position: after the turn profile, before the
+    // expansion (the call is config.go:1529). Its refusal is the one place in this family
+    // where picoclaw carries a wrapper -- `invalid gateway host: %w` at config.go:1531.
+    if validation.is_ok() {
+        validation = match env::resolve_gateway_host(&gateway_host_before, env_lookup) {
+            Ok(host) => {
+                env::write_gateway_host(&mut merged, &host);
+                Ok(())
+            }
+            Err(reason) => Err(Error::Env(format!("invalid gateway host: {reason}"))),
+        };
     }
 
     // `expandMultiKeyModels`, in Go's position: after the channel list, before the session

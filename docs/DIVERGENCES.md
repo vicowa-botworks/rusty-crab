@@ -45,27 +45,6 @@ package, a module split that does not match a directory -- are not divergences i
 this file as long as observable behaviour is identical. They belong in
 `ARCHITECTURE.md`, next to the reason.
 
-### `crates/crab-config` does not apply the Telegram streaming env-compat shims
-
-- Go: `applyTelegramStreamingEnvCompat` (`pkg/config/config_channel.go:768`) runs inside
-  `InitChannelList` and reads `PICOCLAW_CHANNELS_TELEGRAM_STREAMING_ENABLED`,
-  `PICOCLAW_CHANNELS_TELEGRAM_STREAMING_THROTTLE_SECONDS` and
-  `PICOCLAW_CHANNELS_TELEGRAM_STREAMING_MIN_GROWTH_CHARS`, writing them into the telegram
-  channel's streaming settings.
-- Rust: `channels::init_channel_list` has no equivalent, so the environment is inert.
-- Why: the conformance corpus runs with the environment cleared (`pinConfigEnv` in
-  `cmd/oracle/config.go`), so no recorded case can distinguish the two. Porting it against
-  this fixture would mean inventing the expected bytes, which is the thing the corpus
-  exists to prevent. Note this is *not* the `env.Parse` no-op — that one genuinely does
-  nothing, because no field in `config_channel.go` carries an `env:` tag.
-- Blast radius: an install that sets any of the three variables loads a different config
-  under the port than under the shipped binary, and the streaming behaviour that follows is
-  silently the default rather than the operator's setting. Nothing fails loudly, which is
-  why it is written down instead of left for a green replay to imply.
-- Closes with: a corpus case that sets the variables in the generator's own environment and
-  records the loaded value. Until then the replay staying green says nothing about this.
-- Recorded: 2026-10-27, #7.
-
 ### Wording of a refused document type, and of a `registries` node
 
 - Go: a JSON kind the target type cannot place fails the load, and the sentence is laid out --
@@ -256,3 +235,113 @@ this file as long as observable behaviour is identical. They belong in
 - Closes with: nothing. If Go ever sorts the iteration this becomes an ordinary lookup, and the
   ordering this port already has is the answer the corpus would pin.
 - Recorded: 2026-11-14, this PR.
+
+### `crates/crab-config` does not apply the skills-registry env-compat shim
+
+- Go: `applySkillsRegistryEnvCompat` (`pkg/config/config.go:1521`, reached between `env.Parse`
+  at :1518 and `InitChannelList` at :1523) materialises the clawhub and github registry
+  entries and binds the `PICOCLAW_SKILLS_*` names on a presence basis; it sets the two
+  registry values even when the relevant environment is absent. Every field of Go's
+  `SkillRegistryConfig` carries `env:"-"`, so those names are read only by this shim and
+  never by the env library.
+- Rust: `load` has no equivalent. The port's `DefaultConfig` already carries both built-in
+  registry entries, so the loaded document agrees with Go without the shim on every shape
+  the corpus grades.
+- Why: the corpus cannot grade the shim -- no case in the 219 sets any environment variable,
+  and the oracle's case families cannot emit one. The port's defaults already carry what the
+  shim would materialise, so the graded surface agrees; porting the rest of the shim's
+  binding would be writing behaviour no recorded case can check -- the "inventing the
+  expected bytes" this file's header exists to prevent.
+- Blast radius: an install that sets any `PICOCLAW_SKILLS_*` variable loads a different
+  config under the port than under the shipped binary; nothing fails loudly. The graded
+  surface is untouched: the replay is blind to the shim either way.
+- Closes with: an env-carrying corpus case family pinning the shim's binding (picoclaw-side
+  oracle work first), then the shim itself under issue #17.
+- Recorded: 2026-12-19, this PR.
+
+### Gateway host canonicalisation of IP literals is not ported
+
+- Go: `resolveGatewayHostFromEnv` (`pkg/config/gateway.go:54`) runs the host string through
+  `netbind.NormalizeHostInput`, whose `parseHostToken` canonicalises IP literals with
+  `net.ParseIP` and writes Go's own spelling back (`pkg/netbind/netbind.go:467` for the v4
+  form, `:475` for v6), so a redundant literal -- a bracketed form, a non-shortest IPv6
+  spelling -- comes back canonical.
+- Rust: `env::normalize_host_input` passes every token that is not `*` or `localhost`
+  through verbatim, names and well-formed dotted quads alike. The two refusals carry Go's
+  exact strings (`netbind.go:426`, `:445` `host cannot be empty`; `:454` `host list
+  contains an empty entry`) and the name path matches Go's (`canonical: host`, key
+  case-folded, `netbind.go:451` onward).
+- Why: `net.ParseIP`'s canonicalisation has no counterpart in the port, and no corpus case
+  grades a non-canonical literal -- every gateway host in the 219-case fixture is the plain
+  `localhost` -- so porting it here would be unverifiable guessing at this fixture.
+- Blast radius: an install whose `PICOCLAW_GATEWAY_HOST` (or config file) carries a
+  redundant IP literal gets the raw spelling back in the loaded config under the port and
+  the canonical one under Go. Both name the same address, so the bind is the same and only
+  the stored string differs.
+- Closes with: the netbind port carrying `NormalizeHostInput`'s IP-literal branch, then a
+  corpus case pinning it.
+- Recorded: 2026-12-19, this PR.
+
+### The workspace root never reads `PICOCLAW_HOME`
+
+- Go: `GetHome()` (`pkg/config/envkeys.go:46`, at the fixture pin) resolves the state root
+  as `PICOCLAW_HOME` when set, else `$HOME` plus picoclaw's home directory, else `"."`, and
+  `DefaultConfig` builds the workspace under it.
+- Rust: `defaults::default_config` takes the home as a parameter and never reads the
+  environment; `load` passes the `$HOME` its caller handed it. An install that sets
+  `PICOCLAW_HOME` to relocate its state gets the default workspace location under the port.
+- Why: reading the environment at load time would make the replay machine-dependent -- the
+  generator pins `HOME` at `/home/oracle` for every case precisely so the corpus does not
+  record the machine -- so the port pushes the resolution to the caller, which the
+  conformance harness controls. The cost is that the variable is inert in the port.
+- Blast radius: an install that relocates its state through `PICOCLAW_HOME` loads a config
+  whose workspace paths point at the default root under the port; nothing fails loudly. The
+  graded surface is untouched: no case in the fixture sets the variable.
+- Closes with: a caller-side `GetHome()` equivalent -- the loader honouring the variable
+  when the caller has not pinned a home -- and a corpus case pinning it, which needs the
+  env-carrying family first.
+- Recorded: 2026-12-19, this PR.
+
+### Float env values parse under Rust's grammar, not `strconv.ParseFloat`'s
+
+- Go: `strconv.ParseFloat(v, 64)`, measured one input per probe run at the local toolchain.
+  Three acceptances diverge from Rust's: hexadecimal literals parse (`"0x1p-2"` and
+  `"0X1P-2"` give 0.25, `"0x.8p0"` gives 0.5), underscores parse (`"1_0"` gives 10), and an
+  overflowing value fails -- `"1e400"` is `value out of range`.
+- Rust: `parse_float64` is `str::parse::<f64>`, which refuses the hexadecimal and
+  underscore spellings as invalid float literals, and -- the sharp edge -- parses `"1e400"`
+  to `inf` instead of failing. The shared refusals carry the same sentence Go does
+  (`strconv.ParseFloat: parsing "0x10": invalid syntax` on both sides).
+- Why: the divergence is ungradable at this fixture -- the table's only float-typed row is
+  `PICOCLAW_AGENTS_DEFAULTS_TEMPERATURE`, the corpus sets it a decimal, and no case in the
+  219 sets any environment variable -- so porting ParseFloat's exotic grammar would be
+  unverifiable here.
+- Blast radius: an install that puts an overflowing value in a float env variable gets a
+  loaded config of `inf` under the port and a refused load under Go; a hexadecimal or
+  underscored value is refused by the port and loaded by Go. The only float-typed field is
+  a sampling temperature, so the overflow case is the one with a wrong answer, and it needs
+  a value no realistic config carries.
+- Closes with: the env-carrying corpus family pinning a float row, then a port of
+  ParseFloat's acceptance set -- or a decision that the table's single float row never
+  needs it.
+- Recorded: 2026-12-19, this PR.
+
+### `SecureString` env values keep their raw reference instead of resolving it
+
+- Go: an env-bound `SecureString` reaches `SecureString.UnmarshalText`
+  (`pkg/config/config_struct.go:319`), which runs the value through `fromRaw` (`:280`) and
+  `resolveKey` (`:301`): a value prefixed `enc://` or `file://` goes through the credential
+  resolver (`pkg/credential`, constructed from the security file's path), and a resolution
+  failure fails the parse; every other value passes through unchanged.
+- Rust: `parse_value` writes the raw string into the document, so an `enc://` or `file://`
+  env value lands in the loaded config as the literal reference.
+- Why: the credential resolver is a port of its own (`pkg/credential` plus the security
+  file's key material), and the conformance environment has no key for it -- no case in the
+  fixture can pin a resolved value.
+- Blast radius: an install whose secrets arrive as `enc://`/`file://` references through
+  the environment loads a config whose token is the reference string rather than the
+  secret; the marshaler masks it (`[NOT_HERE]`), so the file side looks right while the
+  running config holds a string that resolves to nothing.
+- Closes with: the `pkg/credential` port and an env-carrying corpus case pinning a resolved
+  secret.
+- Recorded: 2026-12-19, this PR.

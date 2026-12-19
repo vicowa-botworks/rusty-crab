@@ -151,7 +151,8 @@ pub fn init_channel_list(
                     crate::env::env_table(),
                     lookup,
                 );
-                // `applyTelegramStreamingEnvCompat` (config_channel.go:753), which type-asserts
+                // `applyTelegramStreamingEnvCompat` (config_channel.go:768, called from
+                // `InitChannelList` at :753), which type-asserts
                 // to *TelegramSettings and so only acts on the telegram channel. It reads
                 // presence rather than emptiness and runs before the streaming validation below.
                 if channel_type == "telegram" {
