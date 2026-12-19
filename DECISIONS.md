@@ -127,3 +127,70 @@ pull request body rather than folded in here, under the same fewest-files rule.
 Checkpoint: 659e2e5e9c2e24430de4e7ec4789cf944ce76987
 
 Decision: D-0002
+
+## D-0003 — Deliver through an agent-namespaced branch and a successor pull request
+
+Question: the fix for PR #39's red check is committed (merge of origin/main plus the
+reviewer's finding #1), but this machine's only door to GitHub is the abox broker, and
+the broker refuses to push PR #39's head branch. What is the delivery route?
+
+State measured before the decision:
+
+- A plain `git push` fails for want of credentials: the broker holds the token and this
+  machine must never print anything token-shaped ("auth token stays refused", the gh
+  shim's own contract; `git push` returned "could not read Username").
+- `abox push --repo vicowa-botworks/rusty-crab --ref heads/feat/conformance-env-load`
+  was refused by the broker: "push target 'refs/heads/feat/conformance-env-load' must be
+  under one of: refs/heads/agent/, refs/heads/h-, refs/heads/issue-" (audit id
+  afcefd7caeac, 2026-12-19). The branch-prefix policy is the broker's, not a transient
+  state, and the gh shim's contract answers such a refusal with "an instruction to change
+  the call, not an exception to grant".
+- GitHub does not allow a pull request's head branch to be moved, so PR #39 cannot be
+  pointed at a different branch; its head `feat/conformance-env-load` can only receive
+  commits from a machine the broker's prefix policy admits, which this one is not.
+- The broker's own verb set documents the sanctioned shape: `pr-create` opens "a pull
+  request from an already-pushed agent/ branch", and the allowed push prefixes are the
+  factory's branch-naming conventions (`agent/`, `h-`, `issue-`).
+- Repository precedent for a superseded pull request: #21 was closed as superseded with a
+  full evidence comment — what replaces it, what was measured, and the branch left on the
+  remote for reachability.
+
+Options:
+
+1. Push the same tip to `agent/conformance-env-load`, open a successor pull request
+   carrying the whole story, and leave PR #39's disposition to a decision of its own
+   (D-0004).
+2. Stop and hand the tick back with the commits unpushed — the skill's honest-refusal
+   path. Refused: the work is finished and measured (219 of 219), and the broker admits
+   the push once the ref carries an allowed prefix; refusing would spend a finished unit
+   to avoid a ref name.
+3. Escalate with the question label, on the ground that replacing an APPROVED pull
+   request is a maintainer's call. Refused: there is no question only a maintainer can
+   answer here — the boundary is policy, the successor route is the factory's own
+   convention, and every act it involves (push to agent/, pr-create, comment, close,
+   reopen) is a broker verb available to this unit and reversible.
+4. Route around the broker (direct HTTPS with a pasted credential, SSH). Refused and
+   out of bounds: the broker is "the sandbox's only door to GitHub", and the denial is
+   the boundary, not an obstacle to wrap.
+
+Chose: option 1.
+
+Why the tie-break selected it: no content changes — the successor carries the same
+commits under an allowed ref (rule 4); every act is reversible — the successor can be
+closed and #39 reopened (rule 5); and the surrounding machinery already takes this
+option (rule 6) — `pr-create` exists for exactly this branch shape, and the worktree
+family under `wt/` is named for the factory's own branch conventions.
+
+The disposition of PR #39 itself — close it as superseded, or leave it open with a
+pointer — is a separate judgement with its own entry (D-0004), taken after the successor
+exists so the pointer can name it.
+
+One fact this broker's verb set cannot supply, recorded rather than guessed: the PR
+author is not in `pr-view`'s field set, so #39's authorship could not be read back
+before deciding its disposition. The provenance argument (agent-run commit, agent-run
+branch, supervisor-dispatched tick) and the reversibility of `pr-reopen` carry what the
+read could not.
+
+Checkpoint: 590b5cdcfbe5083cd0be6a4a70e74c88a70e918f
+
+Decision: D-0003
