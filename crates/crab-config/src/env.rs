@@ -127,8 +127,8 @@ impl EnvTable {
 pub fn env_table() -> &'static EnvTable {
     static TABLE: OnceLock<EnvTable> = OnceLock::new();
     TABLE.get_or_init(|| {
-        let value: serde_json::Value = serde_json::from_str(SCHEMA_JSON)
-            .expect("the embedded schema dump must be valid JSON");
+        let value: serde_json::Value =
+            serde_json::from_str(SCHEMA_JSON).expect("the embedded schema dump must be valid JSON");
         let mut rows = Vec::new();
         if let Some(items) = value.get("env_index").and_then(serde_json::Value::as_array) {
             for item in items {
@@ -340,7 +340,12 @@ pub fn apply_root_pass(document: &mut Doc, table: &EnvTable, lookup: Lookup) -> 
 /// variable is set to a non-empty value. A value that cannot be parsed leaves the field at
 /// its decoded value -- the error is swallowed, exactly as `InitChannelList`'s `Non-fatal`
 /// comment says -- and the walk continues with the next row.
-pub fn apply_channel_pass(settings: &mut Doc, channel_type: &str, table: &EnvTable, lookup: Lookup) {
+pub fn apply_channel_pass(
+    settings: &mut Doc,
+    channel_type: &str,
+    table: &EnvTable,
+    lookup: Lookup,
+) {
     for row in table
         .rows()
         .iter()
@@ -371,12 +376,20 @@ pub fn apply_telegram_streaming_shim(settings: &mut Doc, lookup: Lookup) {
     }
     if let Some(raw) = lookup("PICOCLAW_CHANNELS_TELEGRAM_STREAMING_THROTTLE_SECONDS") {
         if let Ok(value) = parse_int64(&raw) {
-            set_path(settings, &["streaming", "throttle_seconds"], Doc::Int(value));
+            set_path(
+                settings,
+                &["streaming", "throttle_seconds"],
+                Doc::Int(value),
+            );
         }
     }
     if let Some(raw) = lookup("PICOCLAW_CHANNELS_TELEGRAM_STREAMING_MIN_GROWTH_CHARS") {
         if let Ok(value) = parse_int64(&raw) {
-            set_path(settings, &["streaming", "min_growth_chars"], Doc::Int(value));
+            set_path(
+                settings,
+                &["streaming", "min_growth_chars"],
+                Doc::Int(value),
+            );
         }
     }
 }
@@ -490,7 +503,10 @@ mod tests {
     fn int_parsing_respects_the_width() {
         assert_eq!(parse_int32("2147483647"), Ok(i32::MAX));
         assert!(parse_int32("2147483648").is_err(), "past the 32-bit range");
-        assert!(parse_int32("1_000").is_err(), "base ten takes no underscores");
+        assert!(
+            parse_int32("1_000").is_err(),
+            "base ten takes no underscores"
+        );
         assert_eq!(parse_int32("-5"), Ok(-5));
         assert_eq!(parse_int64("9223372036854775807"), Ok(i64::MAX));
         assert!(parse_int64("9223372036854775808").is_err());
@@ -498,34 +514,40 @@ mod tests {
 
     #[test]
     fn slice_splitting_keeps_empty_parts() {
-        assert_eq!(split_comma("a,b,c"), Doc::Array(vec![
-            Doc::String("a".into()),
-            Doc::String("b".into()),
-            Doc::String("c".into()),
-        ]));
+        assert_eq!(
+            split_comma("a,b,c"),
+            Doc::Array(vec![
+                Doc::String("a".into()),
+                Doc::String("b".into()),
+                Doc::String("c".into()),
+            ])
+        );
         // No trim, and the empty middle survives -- `[]string` is not `FlexibleStringSlice`.
-        assert_eq!(split_comma("a, b"), Doc::Array(vec![
-            Doc::String("a".into()),
-            Doc::String(" b".into()),
-        ]));
-        assert_eq!(split_comma("a,,b"), Doc::Array(vec![
-            Doc::String("a".into()),
-            Doc::String("".into()),
-            Doc::String("b".into()),
-        ]));
+        assert_eq!(
+            split_comma("a, b"),
+            Doc::Array(vec![Doc::String("a".into()), Doc::String(" b".into()),])
+        );
+        assert_eq!(
+            split_comma("a,,b"),
+            Doc::Array(vec![
+                Doc::String("a".into()),
+                Doc::String("".into()),
+                Doc::String("b".into()),
+            ])
+        );
     }
 
     #[test]
     fn flexible_slice_trims_and_drops_empties() {
-        assert_eq!(flex_slice(" a ， b "), Doc::Array(vec![
-            Doc::String("a".into()),
-            Doc::String("b".into()),
-        ]));
+        assert_eq!(
+            flex_slice(" a ， b "),
+            Doc::Array(vec![Doc::String("a".into()), Doc::String("b".into()),])
+        );
         assert_eq!(flex_slice(","), Doc::Array(vec![]));
-        assert_eq!(flex_slice("a,,b"), Doc::Array(vec![
-            Doc::String("a".into()),
-            Doc::String("b".into()),
-        ]));
+        assert_eq!(
+            flex_slice("a,,b"),
+            Doc::Array(vec![Doc::String("a".into()), Doc::String("b".into()),])
+        );
     }
 
     #[test]
@@ -580,13 +602,19 @@ mod tests {
         let map = HashMap::new();
         let lookup = lookup_for(&map);
         assert!(apply_root_pass(&mut doc, table(), lookup).is_ok());
-        assert_eq!(doc.path(&["gateway", "host"]), Some(&Doc::String("fromfile".into())));
+        assert_eq!(
+            doc.path(&["gateway", "host"]),
+            Some(&Doc::String("fromfile".into()))
+        );
 
         let mut map = HashMap::new();
         map.insert("PICOCLAW_GATEWAY_HOST", "");
         let lookup = lookup_for(&map);
         assert!(apply_root_pass(&mut doc, table(), lookup).is_ok());
-        assert_eq!(doc.path(&["gateway", "host"]), Some(&Doc::String("fromfile".into())));
+        assert_eq!(
+            doc.path(&["gateway", "host"]),
+            Some(&Doc::String("fromfile".into()))
+        );
     }
 
     #[test]
@@ -635,8 +663,14 @@ mod tests {
         map.insert("PICOCLAW_CHANNELS_TELEGRAM_STREAMING_THROTTLE_SECONDS", "3");
         let lookup = lookup_for(&map);
         apply_telegram_streaming_shim(&mut settings, lookup);
-        assert_eq!(settings.path(&["streaming", "enabled"]), Some(&Doc::Bool(true)));
-        assert_eq!(settings.path(&["streaming", "throttle_seconds"]), Some(&Doc::Int(3)));
+        assert_eq!(
+            settings.path(&["streaming", "enabled"]),
+            Some(&Doc::Bool(true))
+        );
+        assert_eq!(
+            settings.path(&["streaming", "throttle_seconds"]),
+            Some(&Doc::Int(3))
+        );
 
         // An empty value is parsed and fails, leaving the field alone.
         let mut settings = Doc::Object(vec![(
@@ -647,7 +681,10 @@ mod tests {
         map.insert("PICOCLAW_CHANNELS_TELEGRAM_STREAMING_ENABLED", "");
         let lookup = lookup_for(&map);
         apply_telegram_streaming_shim(&mut settings, lookup);
-        assert_eq!(settings.path(&["streaming", "enabled"]), Some(&Doc::Bool(true)));
+        assert_eq!(
+            settings.path(&["streaming", "enabled"]),
+            Some(&Doc::Bool(true))
+        );
     }
 
     #[test]
@@ -655,19 +692,31 @@ mod tests {
         let empty = HashMap::new();
         let lookup = lookup_for(&empty);
         // Unset: the file's host stands, normalized. `localhost` is already canonical.
-        assert_eq!(resolve_gateway_host("localhost", lookup).unwrap(), "localhost");
-        assert_eq!(resolve_gateway_host("  LocalHost  ", lookup).unwrap(), "localhost");
+        assert_eq!(
+            resolve_gateway_host("localhost", lookup).unwrap(),
+            "localhost"
+        );
+        assert_eq!(
+            resolve_gateway_host("  LocalHost  ", lookup).unwrap(),
+            "localhost"
+        );
 
         let mut map = HashMap::new();
         map.insert("PICOCLAW_GATEWAY_HOST", "0.0.0.0");
         let lookup = lookup_for(&map);
-        assert_eq!(resolve_gateway_host("localhost", lookup).unwrap(), "0.0.0.0");
+        assert_eq!(
+            resolve_gateway_host("localhost", lookup).unwrap(),
+            "0.0.0.0"
+        );
 
         // A blank env value falls back to the file's host.
         let mut map = HashMap::new();
         map.insert("PICOCLAW_GATEWAY_HOST", "   ");
         let lookup = lookup_for(&map);
-        assert_eq!(resolve_gateway_host("example.com", lookup).unwrap(), "example.com");
+        assert_eq!(
+            resolve_gateway_host("example.com", lookup).unwrap(),
+            "example.com"
+        );
 
         // Duplicates collapse by case-folded key, order preserved.
         let mut map = HashMap::new();
