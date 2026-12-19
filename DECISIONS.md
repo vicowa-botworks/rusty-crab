@@ -77,3 +77,53 @@ body was graded in.
 Checkpoint: e93d19d67314eacf7b48babcdbad5d5fa99188f7
 
 Decision: D-0001
+
+## D-0002 — Use the real Go env variable name in the env tests (reviewer finding #1)
+
+Question: the mechanism test `an_env_map_replaces_the_environment_for_the_duration_of_a_load`
+cites `PICOCLAW_AGENT_MAX_TOKENS` as "a name Go really binds … not an invented one", but the
+reviewer measured that string appears nowhere in picoclaw at f2ba0c7524, and called this
+"the only one I'd want corrected in the merge" (finding #1 of the five on PR #39). What goes
+in its place?
+
+State measured before the decision:
+
+- `git grep -F PICOCLAW_AGENT_MAX_TOKENS` at picoclaw f2ba0c7524: no hits. The test passes
+  with either name — the crate reads no environment yet — so the comment is the only thing
+  the reader can trust, and it inverts the claim it makes.
+- `git grep -F PICOCLAW_AGENTS_DEFAULTS_MAX_TOKENS` at the same commit hits
+  `pkg/config/config.go:432` "MaxTokens int `json:\"max_tokens\" env:\"PICOCLAW_AGENTS_DEFAULTS_MAX_TOKENS\"`"
+  — the agent `max_tokens` field, the exact name the comment meant to point at.
+- The invented name occurs exactly twice in the tree, both in
+  `crates/crab-config/tests/conformance.rs`: the probe literal in the mechanism test and the
+  key literal in `env_on_an_op_that_reads_no_environment_is_refused`.
+
+Options:
+
+1. Replace both literals with `PICOCLAW_AGENTS_DEFAULTS_MAX_TOKENS` and name the source in
+   the comment.
+2. Leave the name and defer to the binding PR. Refused: the reviewer warned "the binding PR
+   will grep this file for the name", so an invented name left here is a trap for exactly
+   that unit, and the re-review this push spends would meet the same finding again.
+3. Drop the "a name Go really binds" claim and use a neutral placeholder. Refused: it
+   changes the test's meaning to fit the bug — the test exists to document the shape of a
+   real binding (rule 6: the surrounding code's intent is the real name).
+
+Chose: option 1.
+
+Why the tie-break selected it: fewest characters changed with the meaning made true rather
+than weakened (rules 3 and 4 — refuse a claim the source does not carry, touch the least);
+reversible by `git revert` (rule 5); no behaviour change — the suite is re-run after this
+commit and the conformance verdict is unchanged at 219 of 219, because the crate reads no
+environment yet either way.
+
+Scope note: the reviewer's findings #2 (`with_env`'s saved set and remove set differ in
+size, so a non-`PICOCLAW_`-prefixed key would be destroyed rather than handed back) and #3
+(restore is skipped when the graded closure panics) are real hardening items, but the
+reviewer scoped them as not blocking and explicitly limited the merge-time correction to
+#1. They stay open for the binding PR; they are recorded on the hand-off page and in the
+pull request body rather than folded in here, under the same fewest-files rule.
+
+Checkpoint: 659e2e5e9c2e24430de4e7ec4789cf944ce76987
+
+Decision: D-0002

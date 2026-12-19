@@ -388,8 +388,9 @@ fn loading_matches_what_go_returned() {
 #[test]
 fn an_env_map_replaces_the_environment_for_the_duration_of_a_load() {
     // A name Go really binds, so the test documents the shape of a real binding and not
-    // an invented one: pkg/config's agent max_tokens carries this tag.
-    let probe = "PICOCLAW_AGENT_MAX_TOKENS";
+    // an invented one: pkg/config's agent max_tokens carries this tag
+    // (env:"PICOCLAW_AGENTS_DEFAULTS_MAX_TOKENS", pkg/config/config.go).
+    let probe = "PICOCLAW_AGENTS_DEFAULTS_MAX_TOKENS";
     let map = BTreeMap::from([(probe.to_string(), "77".to_string())]);
 
     std::env::set_var(probe, "3");
@@ -432,7 +433,7 @@ fn env_on_an_op_that_reads_no_environment_is_refused() {
         name: None,
         content: None,
         env: Some(BTreeMap::from([(
-            "PICOCLAW_AGENT_MAX_TOKENS".to_string(),
+            "PICOCLAW_AGENTS_DEFAULTS_MAX_TOKENS".to_string(),
             "77".to_string(),
         )])),
     };
