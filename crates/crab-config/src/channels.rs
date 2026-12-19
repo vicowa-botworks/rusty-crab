@@ -76,7 +76,11 @@ const SETTINGS_KEY: &str = "settings";
 /// struct, so a loaded channel carries exactly the struct's fields in the struct's
 /// order, and a document that kept the file's keys and appended the rest would put the
 /// new ones last.
-pub fn init_channel_list(document: &mut Doc, schema: &Schema) -> Result<(), Error> {
+pub fn init_channel_list(
+    document: &mut Doc,
+    schema: &Schema,
+    lookup: crate::env::Lookup<'_>,
+) -> Result<(), Error> {
     let Some(elem) = schema.field("channel_list").and_then(Schema::elem) else {
         return Ok(());
     };
@@ -137,6 +141,22 @@ pub fn init_channel_list(document: &mut Doc, schema: &Schema) -> Result<(), Erro
                         "channel {name:?} failed to decode settings: {reason}"
                     ))
                 })?;
+                // `env.Parse(target)` in InitChannelList (config_channel.go:750): the channel
+                // pass binds this channel's settings fields from the environment. A value it
+                // cannot parse is swallowed -- Go's `Non-fatal` comment -- so the field keeps
+                // the value the decode gave it and the load carries on.
+                crate::env::apply_channel_pass(
+                    &mut settings,
+                    &channel_type,
+                    crate::env::env_table(),
+                    lookup,
+                );
+                // `applyTelegramStreamingEnvCompat` (config_channel.go:753), which type-asserts
+                // to *TelegramSettings and so only acts on the telegram channel. It reads
+                // presence rather than emptiness and runs before the streaming validation below.
+                if channel_type == "telegram" {
+                    crate::env::apply_telegram_streaming_shim(&mut settings, lookup);
+                }
                 // `validateChannelStreamingConfig`, in Go's position: after the decode
                 // into the typed struct, before the next channel is looked at. It reads
                 // the struct, so a bound the file never mentioned is 0 and legal, and a
