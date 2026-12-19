@@ -297,6 +297,14 @@ Go states, at exactly the kinds Go states it for, and is the only option that fi
 shape without touching the ungraded ones. The unit test pins the rule with a non-zero default
 (32768), which is what tells "no effect" apart from "zero value".
 
+Correction, measured after the commit and recorded as rusty-crab#46: the port-side sentence
+above is inaccurate. The port does not drop all four keys -- `apply_omit` renders a `Null` as
+the literal `null` where the field carries no omitempty (`agents`, `gateway`,
+`channel_list`) and omits it where one does (`session`), and `model_list` already matched Go
+(`"model_list": null`); Go keeps the defaults at all four. The decision -- the scalar-only
+guard -- and its measurements stand; the filed gap is rusty-crab#46, which carries the
+two-sided table.
+
 Checkpoint: session note #45, recorded before the edit.
 
 Decision: D-0006
