@@ -250,6 +250,53 @@ claims them.
 Checkpoint: fa36ab63ce0bfe62ab08879c3141f4748aa751e3
 
 Decision: D-0004
+
+## D-0005 — The env binding's table is the regenerated schema dump, not a list kept in Rust
+
+Question: issue #17 ports `env.Parse` and the `PICOCLAW_*` compat shims. The variable-to-field
+table the binding walks (214 rows: 135 root, 79 channel) and the 19 shim variables have to
+come from somewhere. Where?
+
+State measured before the decision:
+
+- PR #43's body already rules out the hand-kept list: "its variable-to-field table has to come
+  from the schema dump rather than a list maintained here".
+- The dump on `main` (`crates/crab-config/src/schema.json` at 0f90d62) carries no env
+  information: its top-level keys are `fields`, `json_fields`, `json_marshaler`, `kind`,
+  `name`, `yaml_fields`. No open PR carries the env keys either -- #42 is the factory agent
+  definition, not a schema change.
+- The generator is picoclaw's `//go:build ignore` analyzer (`pkg/config/schema_dump.go` on
+  branch head `d2e4af11`), run from a scratch copy at `/tmp/plock-unclaimed-17-FI5wVa` per
+  the standing rule about the pinned checkout.
+- `pkg/config` between the fixture's source commit `f2ba0c75` and `d2e4af11` differs only by
+  that analyzer; the config structs are byte-identical, so the regenerated dump's base must
+  equal the tree's. Verified after the fact by stripping `env_index`, `env_passes` and
+  `shim_vars` from the generated file and comparing the remainder to the tree's dump:
+  equal, key for key, same serialization.
+- The generated file adds exactly three top-level keys: `env_index` (214 rows; each row
+  carries `var`, `path`, `go`, `type`, `pass`, and for channel rows `channel_types`; parse
+  annotations ride as `parse_note`/`prefix_note`), `env_passes` (the two passes and their
+  bad-value verdicts: root refuses the load, channel ignores), and `shim_vars` (19 variables
+  with the reader that consults them).
+
+Options:
+
+1. Replace `crates/crab-config/src/schema.json` with the regenerated dump and let the crate
+   parse the three new keys beside the schema it already walks.
+2. Hand-transcribe the table into a Rust constant. Refused: it is the shape #43's contract
+   names as wrong, and a second copy of Go's tags is a second thing to keep honest.
+3. Ship the binding against a table generated at replay time. Refused: the replay runs on a
+   machine with no picoclaw checkout, and the crate's whole design is that the dump is an
+   embedded build-time artifact.
+
+Chose: option 1.
+
+Why the tie-break selected it: the dump is already the crate's single source of truth for
+what Go's structs look like -- the unknown-field validator, the typed walk and the omit rules
+all read it -- and the base-identity check above is what makes adding three keys to it a
+strictly additive change rather than a silent re-generation against drifted structs.
+
+Decision: D-0005
 ## D-0006 — A null at a scalar position leaves the default, not the null
 
 Question: measuring rusty-crab#44 found the port's loaded value renders an explicit null
@@ -425,3 +472,164 @@ at keys the base did not carry, which the replay caught within one run.
 Checkpoint: session note #48, recorded before the edit.
 
 Decision: D-0008
+
+## D-0009 — The env skeleton ships wired where Go wires it; what stays out is recorded
+
+Question: the supervisor-quarantined skeleton (08a270a) restores the env binding half-built:
+the root-pass refusal carries an `invalid environment configuration` wrapper that exists in
+neither picoclaw nor caarlos0/env, the gateway-host resolver is dead code (three errors under
+the gate's `-D warnings`), the env tests' lookup helper does not compile -- the same lint
+that refused the dead code masked it -- and six comments across `env.rs` and `lib.rs` point
+at DIVERGENCES.md records that do not exist, while the one entry the skeleton's own code had
+closed (the Telegram streaming shim) still stands. How does the branch reach the gate?
+
+State measured before the decision:
+
+- Go returns the env library's error verbatim: `pkg/config/config.go:1519` is `return nil,
+  err`, and the wrapper text the skeleton carried has zero hits across picoclaw and the
+  cached caarlos0/env v11.4.1 source.
+- The gateway-host wiring is a three-line shape in Go: capture the file's host before
+  `env.Parse` (`config.go:1516`), resolve after the turn profile (`:1529`), and wrap the
+  refusal -- `invalid gateway host: %w` at `:1531` is the one wrapper in this family that
+  picoclaw does carry. The generated schema carries `PICOCLAW_GATEWAY_HOST` twice, matching
+  the shape: a root row (path `gateway.host`, `schema.json:7253`) and a `shim_vars` row
+  (`:8442`, `reader: resolveGatewayHostFromEnv`, `tagged: true`).
+- The port's resolver already mirrors Go's: the name path matches `parseHostToken`
+  (`pkg/netbind/netbind.go:451`: `canonical: host`, key case-folded) and both refusal strings
+  match Go's exactly (`:426`, `:445` `host cannot be empty`; `:454` `host list contains an
+  empty entry`). The one gap -- IP-literal canonicalisation via `net.ParseIP` -- is recorded
+  in DIVERGENCES.md by this decision.
+- The corpus grades only plain hostnames: every gateway host in the 219-case fixture is
+  `localhost`, so wiring the resolver is an identity on the graded surface. Verified after
+  the fact: 219 of 219 cases match Go byte for byte, and the fixture guard that panics on an
+  empty case list (`conformance/src/lib.rs:101`) proves the replay ran.
+- The Telegram streaming shim the skeleton wires at `channels.rs:158` covers all three
+  variables Go's shim reads (`config_channel.go:753`, the function at `:768`), so DIVERGENCES
+  entry #7 is stale and is removed; the file's own rule against keeping a closed entry -- the
+  harness states it of `KNOWN_UNPORTED`, `tests/conformance.rs:322` -- is what says so.
+- The five records the comments pointed at were each measured before being written: the
+  skills-registry shim's materialisation (`config.go:1521`), the float grammar's three
+  divergent acceptances (one probe per input, both toolchains), the credential resolver's
+  `enc://`/`file://` split (`config_struct.go:280`, `:301`, `:319`), `GetHome()`'s
+  precedence (`envkeys.go:46`), and the IP-literal canonicalisation above.
+- D-0008 belongs to the #46 null-position work per the session record and no ref carries its
+  entry yet, so this entry is D-0009, hand-allocated from the union per the standing rule.
+
+Options:
+
+1. Wire the resolver where Go wires it, delete the fabricated wrapper, fix the test helper,
+   remove DIVERGENCES #7, and record the five divergences the code's comments claimed but
+   the file never carried.
+2. Silence the dead code with `#[allow(dead_code)]` and keep the wrapper. Refused: the gate
+   runs `-D warnings`, a suppression is not a port, and the wrapper contradicts the measured
+   Go (first bullet).
+3. Drop the branch and open the pull request saying so. Refused: the failures were unfinished
+   work, not wrong work -- the surface is sound, the gate is reachable, and a drop that lives
+   only in a local log counts as nothing delivered.
+
+Chose: option 1.
+
+Why the tie-break selected it: the corpus is the arbiter, and wiring at Go's position is the
+only option the corpus can check. Suppression and fabrication are unchecked by construction;
+the wiring is checked by 219 of 219 cases and by the resolver's own unit test, which the
+test-helper fix brought back to compiling.
+
+Checkpoint: 82a7add, recorded before the disposition.
+
+Decision: D-0009
+
+## D-0010 — Sync issue-17 to main before answering review 47's RawMessage ask
+
+Question: PR 47's head (6a3c43d) and main (f790b2a, carrying the #46 null-position work
+merged as PR 48) both append an entry to the tail of DECISIONS.md from merge-base 00f95ca.
+A dry merge reports `CONFLICT (content): Merge conflict in DECISIONS.md`, with lib.rs
+auto-merging. Answer the review by pushing onto the stale head, or sync the branch first?
+
+State measured before the decision:
+
+- `git merge-tree --write-tree HEAD origin/main`, the dry run taken before any merge was
+  started: one conflicted file, DECISIONS.md; `crab-config/src/lib.rs` auto-merges. The
+  conflict is the file tail only: the base ends at D-0007, main appends D-0008 (PR 48,
+  f5d6226), and the branch appends D-0009.
+- main touched nothing else the branch edited: `git diff --stat 00f95ca..f790b2a` is
+  DECISIONS.md, NEXT/issue-46.md, `crab-config/src/lib.rs` and
+  `crab-config/tests/null_positions.rs` only -- no fixture change, so the replay stays at
+  219 cases and the env surface is untouched by the merge.
+- The id union after `git fetch --prune origin` tops out at D-0009 (D-0008 now carries an
+  entry on main), so this entry is D-0010, hand-allocated from the union per the standing
+  rule -- this repository carries no allocator script -- and the review answer that follows
+  takes D-0011.
+
+Options:
+
+1. Merge origin/main into issue-17, resolve the tail by keeping both entries in ascending
+   id order, and record this entry in the merge commit.
+2. Push the review fix onto the stale head and leave the conflict for whoever merges.
+   Refused: the deliverable is a pull request the supervisor can merge, and a known
+   conflict left in place is a gap the next tick inherits.
+3. Rebase the branch onto main. Refused by D-0001's own words: "force-push is denied to
+   this agent and this repository's history is merge-based — squash and rebase merges are
+   disabled on the repo".
+
+Chose: option 1.
+
+Why the tie-break selected it: rule 5 -- the merge is reversible by `git revert -m 1` --
+and rule 6 -- the surrounding code already takes this option: D-0001 settled the same
+shape for PR 39 by merging origin/main into the branch, and this branch's own earlier main
+merge is described in PR 47's body as "a DECISIONS.md tail conflict, resolved with no id
+collision". No block collides: D-0008 and D-0009 are distinct entries from distinct
+decisions, and both are kept byte-identical, verified by diff against each parent's file.
+
+Checkpoint: 370e972, recorded before the merge.
+
+Decision: D-0010
+
+## D-0011 — Answer review 47's RawMessage ask by aligning the acceptance set with Go, and record what stays
+
+Question: review PRR_kwDOVW8RW88AAAABfxRVXA (hermesvicowa, 2026-12-19T23:26:32Z, against
+head 6a3c43d) measures that `parse_raw_message` refuses multi-byte comma-separated values
+Go accepts -- `49,50` marshals to `12`, `34,34` to `""` -- while the function's comment
+claims only a single ASCII-digit byte can be valid JSON. The ask offers two paths: correct
+the comment and record the divergence, or extend the function to match Go's load verdict.
+
+State measured before the decision (one Go probe per shape against caarlos0/env v11.4.1
+with a `json.RawMessage` field, the library read from the local module cache; the port's
+side from a rustc probe of the same shapes):
+
+- The reviewer's table holds: `49` -> `1`, `49,50` -> `12`, `34,34` -> `""`, `34,97,34` ->
+  `"a"`, `49,50,51` -> `123`, all accepted at `env.Parse`; `7`, `97`, `123,45` are
+  accepted at parse and fail at marshal.
+- `handleSlice` runs every part -- empties included -- through `strconv.ParseUint(part, 10,
+  8)`: `49,,50`, `,`, ` 49`, `49, 50`, `-1`, `256`, `4_9`, `0x31` are all errors, and
+  `049` is 49.
+- The probe found one more divergence the review did not name: Go's `ParseUint` takes no
+  sign, so `+49` is an error, but Rust's `u8` parse accepts it -- the port's current code
+  would accept a value Go refuses.
+- Non-UTF-8 bytes inside a string (`34,228,34`) Go accepts and marshals verbatim; the
+  port's `Doc` cannot hold them.
+
+Options:
+
+1. Correct the comment and record the divergence in docs/DIVERGENCES.md, keeping the
+   single-digit acceptance.
+2. Extend `parse_raw_message` to Go's measured acceptance: every part through the
+   `ParseUint(v, 10, 8)` grammar, sign rejected, and the bytes parsed into the `Doc` tree,
+   refusing only what is not valid JSON; record in docs/DIVERGENCES.md what stays divergent
+   (the load-time refusal of bytes Go would fail at save time, and the non-UTF-8 case).
+3. Do nothing until the oracle grows an env case family that could grade the row.
+
+Chose: option 2.
+
+Why the tie-break selected it: option 1 leaves a measured divergence in place where the fix
+is in hand, and its recording half cuts against the file's own rule -- DIVERGENCES.md
+records intentional divergences, and the multi-byte refusal was not intentional: the
+comment's justification contradicted the measurement. Option 3 waits on picoclaw-side work
+for a surface the reviewer already measured. Option 2 is the option the surrounding code
+takes -- the whole PR aligns with Go's measured behaviour and records only what stays
+divergent -- and rule 3's refuse-when-unsure cuts the same way: the port refuses the bytes
+its representation cannot hold rather than carrying them. The `+49` guard comes with it
+because the acceptance set is the decision: half-aligned is not aligned.
+
+Checkpoint: 370e972, recorded before the D-0010 merge and this change.
+
+Decision: D-0011

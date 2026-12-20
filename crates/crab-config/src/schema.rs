@@ -1146,8 +1146,10 @@ mod tests {
         let mut document = doc(&format!(
             r#"{{"version":3,"channel_list":{{"telegram":{{"allow_from":{value}}}}}}}"#
         ));
-        crate::channels::init_channel_list(&mut document, &schema())
-            .expect("telegram is a known channel type");
+        crate::channels::init_channel_list(&mut document, &schema(), &|_key: &str| {
+            Option::<String>::None
+        })
+        .expect("telegram is a known channel type");
         document
             .path(&["channel_list", "telegram", "allow_from"])
             .cloned()
@@ -1203,8 +1205,10 @@ mod tests {
         let mut document = doc(
             r#"{"version":3,"channel_list":{"irc":{"settings":{"channels":"picoclaw","request_caps":9}}}}"#,
         );
-        crate::channels::init_channel_list(&mut document, &schema())
-            .expect("`irc` is a known channel type");
+        crate::channels::init_channel_list(&mut document, &schema(), &|_key: &str| {
+            Option::<String>::None
+        })
+        .expect("`irc` is a known channel type");
         let settings = document
             .path(&["channel_list", "irc", "settings"])
             .cloned()
