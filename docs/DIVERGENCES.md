@@ -345,3 +345,26 @@ this file as long as observable behaviour is identical. They belong in
 - Closes with: the `pkg/credential` port and an env-carrying corpus case pinning a resolved
   secret.
 - Recorded: 2026-12-19, this PR.
+
+### `json.RawMessage` env bytes that are not JSON are refused at load time
+
+- Go: `env.Parse` accepts any comma-separated `uint8` sequence into a `json.RawMessage`
+  field -- `handleSlice` splits on `,` and runs every part, empties included, through
+  `strconv.ParseUint(part, 10, 8)`, no trim and no sign -- and never looks at the bytes
+  themselves. The concatenation's JSON validity surfaces at marshal time, so a value like
+  `7` loads and fails at `SaveConfig`, and non-UTF-8 bytes inside a string (`34,228,34`)
+  marshal verbatim. Measured at caarlos0/env v11.4.1 with a `json.RawMessage` field, one
+  probe per shape.
+- Rust: `parse_raw_message` accepts the same part sequence and parses the bytes into the
+  `Doc` tree, refusing at load time what is not valid JSON -- including the non-UTF-8 case,
+  which `Doc::String` cannot hold and Go would carry.
+- Why: the port's document is the parsed `Doc`; there is no stage between load and save in
+  which bytes that are not JSON could wait. The refusal is Go's marshal refusal moved one
+  stage earlier, in the safe direction: the port refuses a load Go would load but never
+  save.
+- Blast radius: an operator setting `PICOCLAW_AGENTS_DEFAULTS_CONTEXT_MANAGER_CONFIG` -- the
+  only `json.RawMessage` row -- to bytes that parse as `uint8` but are not valid JSON: Go
+  loads (and fails to save), the port refuses the load. No conformance case carries an env
+  value, so the corpus cannot grade it; `raw_message_accepts_what_go_accepts` pins the
+  acceptance set measured above.
+- Recorded: 2026-12-19, this PR.

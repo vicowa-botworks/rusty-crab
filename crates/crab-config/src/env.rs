@@ -74,7 +74,8 @@ pub enum Ty {
     SecureString,
     /// `SecureStrings`: a comma-split list of masked values.
     SecureStrings,
-    /// `json.RawMessage`: parsed as a byte, written as a raw byte, not as JSON.
+    /// `json.RawMessage`: split on the separator, each part a `uint8` byte; the bytes are
+    /// parsed as JSON (see [`parse_raw_message`]).
     RawMessage,
 }
 
@@ -250,23 +251,32 @@ fn flex_slice(value: &str) -> Doc {
     )
 }
 
-/// `json.RawMessage`, which `handleSlice` treats as a `[]byte`: split on `,`, parse each
-/// part as a `uint8`, and hand the bytes to `encoding/json` verbatim. A single ASCII digit
-/// byte is the one value that is also valid JSON on its own, and it lands as that number --
-/// `49` is the byte `'1'`, so the field reads `1`. Any other byte makes the document fail to
-/// marshal, which here is a parse error rather than a silently wrong number.
+/// `json.RawMessage`, which `handleSlice` treats as a `[]byte`: split on `,`, every part --
+/// the empties included -- through `strconv.ParseUint(part, 10, 8)`, and the bytes handed to
+/// `encoding/json`. Measured against caarlos0/env v11.4.1: base ten, no sign (`+49` is an
+/// error, not 49), no trim, an empty part an error, `049` is 49. Go checks nothing about the
+/// bytes themselves at `env.Parse`; the concatenation's JSON validity surfaces at marshal
+/// time (`SaveConfig`). The port has no stage between load and save -- the value lands in the
+/// `Doc` tree -- so it parses the bytes here and refuses what is not valid JSON: the same
+/// refusal Go's marshal would make, one stage earlier. What stays divergent is recorded in
+/// docs/DIVERGENCES.md.
 fn parse_raw_message(value: &str) -> Result<Doc, String> {
+    const REFUSED: &str = "json.RawMessage: the value does not marshal as JSON";
     let mut bytes = Vec::new();
     for part in value.split(',') {
+        // strconv.ParseUint takes no sign; Rust's u8 parse would take "+49".
+        if part.starts_with('+') {
+            return Err(format!(
+                "strconv.ParseUint: parsing {part:?}: invalid syntax"
+            ));
+        }
         let n = part
             .parse::<u8>()
             .map_err(|_| format!("strconv.ParseUint: parsing {part:?}: invalid syntax"))?;
         bytes.push(n);
     }
-    if bytes.len() == 1 && bytes[0].wrapping_sub(b'0') <= 9 {
-        return Ok(Doc::Int(i64::from(bytes[0] - b'0')));
-    }
-    Err("json.RawMessage: the value does not marshal as JSON".to_string())
+    let text = std::str::from_utf8(&bytes).map_err(|_| REFUSED.to_string())?;
+    serde_json::from_str::<Doc>(text).map_err(|_| REFUSED.to_string())
 }
 
 /// Parse one env value into the `Doc` the field holds, or the reason it cannot be parsed.
@@ -563,12 +573,56 @@ mod tests {
     }
 
     #[test]
-    fn raw_message_lands_as_the_byte_it_is() {
-        // 49 is the ASCII digit '1', so the field reads the number 1.
+    fn raw_message_accepts_what_go_accepts() {
+        // The acceptance set measured against caarlos0/env v11.4.1 with a json.RawMessage
+        // field: every part through strconv.ParseUint(part, 10, 8), then the bytes parsed
+        // as JSON. Digits land as the number the byte spells.
         assert_eq!(parse_raw_message("49"), Ok(Doc::Int(1)));
-        // 7 is a control byte: not valid JSON, so a refusal rather than a wrong number.
-        assert!(parse_raw_message("7").is_err());
+        assert_eq!(parse_raw_message("49,50"), Ok(Doc::Int(12)));
+        assert_eq!(parse_raw_message("49,50,51"), Ok(Doc::Int(123)));
+        assert_eq!(
+            parse_raw_message("049"),
+            Ok(Doc::Int(1)),
+            "a leading zero, as ParseUint"
+        );
+        // Quotes and letters land as the string the bytes spell.
+        assert_eq!(parse_raw_message("34,34"), Ok(Doc::String("".into())));
+        assert_eq!(parse_raw_message("34,97,34"), Ok(Doc::String("a".into())));
+        // A whole object, and the leading space Go's compact drops.
+        assert_eq!(
+            parse_raw_message("123,34,97,34,58,49,125"),
+            Ok(Doc::Object(vec![("a".into(), Doc::Int(1))]))
+        );
+        assert_eq!(
+            parse_raw_message("32,49"),
+            Ok(Doc::Int(1)),
+            "a leading space is JSON whitespace"
+        );
+        // What Go's env.Parse also refuses: a signed part, an empty part, a space, an
+        // underscore, a hex spelling, a value past uint8.
+        assert!(parse_raw_message("+49").is_err(), "ParseUint takes no sign");
+        assert!(parse_raw_message("-1").is_err());
+        assert!(
+            parse_raw_message("49,,50").is_err(),
+            "empty parts are errors, not skips"
+        );
+        assert!(parse_raw_message(",").is_err());
+        assert!(parse_raw_message(" 49").is_err(), "no trim");
+        assert!(parse_raw_message("49, 50").is_err());
+        assert!(parse_raw_message("4_9").is_err());
+        assert!(parse_raw_message("0x31").is_err());
         assert!(parse_raw_message("256").is_err(), "past a uint8");
+        // What Go accepts at env.Parse but its marshal refuses: bytes that are not JSON.
+        // The port refuses at load time instead -- recorded in docs/DIVERGENCES.md.
+        assert!(
+            parse_raw_message("7").is_err(),
+            "a control byte is not JSON"
+        );
+        assert!(
+            parse_raw_message("97").is_err(),
+            "'a' on its own is not JSON"
+        );
+        assert!(parse_raw_message("123,45").is_err(), "{{- is not JSON");
     }
 
     #[test]

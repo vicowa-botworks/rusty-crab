@@ -583,3 +583,53 @@ decisions, and both are kept byte-identical, verified by diff against each paren
 Checkpoint: 370e972, recorded before the merge.
 
 Decision: D-0010
+
+## D-0011 — Answer review 47's RawMessage ask by aligning the acceptance set with Go, and record what stays
+
+Question: review PRR_kwDOVW8RW88AAAABfxRVXA (hermesvicowa, 2026-12-19T23:26:32Z, against
+head 6a3c43d) measures that `parse_raw_message` refuses multi-byte comma-separated values
+Go accepts -- `49,50` marshals to `12`, `34,34` to `""` -- while the function's comment
+claims only a single ASCII-digit byte can be valid JSON. The ask offers two paths: correct
+the comment and record the divergence, or extend the function to match Go's load verdict.
+
+State measured before the decision (one Go probe per shape against caarlos0/env v11.4.1
+with a `json.RawMessage` field, the library read from the local module cache; the port's
+side from a rustc probe of the same shapes):
+
+- The reviewer's table holds: `49` -> `1`, `49,50` -> `12`, `34,34` -> `""`, `34,97,34` ->
+  `"a"`, `49,50,51` -> `123`, all accepted at `env.Parse`; `7`, `97`, `123,45` are
+  accepted at parse and fail at marshal.
+- `handleSlice` runs every part -- empties included -- through `strconv.ParseUint(part, 10,
+  8)`: `49,,50`, `,`, ` 49`, `49, 50`, `-1`, `256`, `4_9`, `0x31` are all errors, and
+  `049` is 49.
+- The probe found one more divergence the review did not name: Go's `ParseUint` takes no
+  sign, so `+49` is an error, but Rust's `u8` parse accepts it -- the port's current code
+  would accept a value Go refuses.
+- Non-UTF-8 bytes inside a string (`34,228,34`) Go accepts and marshals verbatim; the
+  port's `Doc` cannot hold them.
+
+Options:
+
+1. Correct the comment and record the divergence in docs/DIVERGENCES.md, keeping the
+   single-digit acceptance.
+2. Extend `parse_raw_message` to Go's measured acceptance: every part through the
+   `ParseUint(v, 10, 8)` grammar, sign rejected, and the bytes parsed into the `Doc` tree,
+   refusing only what is not valid JSON; record in docs/DIVERGENCES.md what stays divergent
+   (the load-time refusal of bytes Go would fail at save time, and the non-UTF-8 case).
+3. Do nothing until the oracle grows an env case family that could grade the row.
+
+Chose: option 2.
+
+Why the tie-break selected it: option 1 leaves a measured divergence in place where the fix
+is in hand, and its recording half cuts against the file's own rule -- DIVERGENCES.md
+records intentional divergences, and the multi-byte refusal was not intentional: the
+comment's justification contradicted the measurement. Option 3 waits on picoclaw-side work
+for a surface the reviewer already measured. Option 2 is the option the surrounding code
+takes -- the whole PR aligns with Go's measured behaviour and records only what stays
+divergent -- and rule 3's refuse-when-unsure cuts the same way: the port refuses the bytes
+its representation cannot hold rather than carrying them. The `+49` guard comes with it
+because the acceptance set is the decision: half-aligned is not aligned.
+
+Checkpoint: 370e972, recorded before the D-0010 merge and this change.
+
+Decision: D-0011
