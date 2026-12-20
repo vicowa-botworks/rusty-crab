@@ -29,9 +29,10 @@ out in worktree `/home/aibot/prj/wt/issue-17`; the branch merged current origin/
 
 ## What is still owed
 
-- The re-review. The push voids the standing review rows the way the factory skill
-  measures on #269; the post-push readback is quoted in the PR comment, and re-asking the
-  reviewer is the supervisor's verb, not this unit's.
+- The re-review. The push did not spend the standing review rows under this repo's
+  configuration: both read back unchanged against `6a3c43d`, and `reviewDecision` reads
+  `CHANGES_REQUESTED` until a re-review. Re-asking the reviewer is the supervisor's verb,
+  not this unit's.
 - Two non-blocking findings from the earlier APPROVED review
   (PRR_kwDOVW8RW88AAAABfxQiTg) are untouched: non-UTF-8 env values reading as unset
   (the `Lookup` type holds `String`, so the fix is a record, not a clause) and the
