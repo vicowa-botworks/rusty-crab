@@ -2063,6 +2063,26 @@ fn upsert(entries: &mut Vec<(String, Doc)>, key: &str, value: Doc) {
     }
 }
 
+/// Whether a JSON null at this position leaves the base untouched: D-0006 for scalars,
+/// D-0008 for value structs and for pointer structs whose defaults are nil (the schema
+/// carries no pointer-ness, and every pointer-struct default in the tree is nil, so the
+/// no-op renders identically to the nil Go writes: absent), and for `ChannelsConfig`,
+/// whose decoder copies zero entries for a null document. Every other position -- the
+/// other maps and every slice -- nils in Go, and the null is written through so the
+/// port's `Null` renders exactly as Go's nil does, per omitempty.
+fn null_is_noop(schema: Option<&Schema>) -> bool {
+    matches!(
+        schema,
+        Some(Schema::Scalar { .. }) | Some(Schema::Struct { .. })
+    ) || matches!(
+        schema,
+        Some(Schema::Map {
+            name: Some("ChannelsConfig"),
+            ..
+        })
+    )
+}
+
 /// Fills `base` with everything `overlay` says, leaving everything it does not mention
 /// at the default.
 ///
@@ -2100,14 +2120,37 @@ fn merge_over(base: &mut Doc, overlay: &Doc, schema: &Schema) {
     // comes back with the default 32768, not 0. A port that writes the null through
     // loads a document Go loads and then hands the next stage a null where Go hands
     // a value -- on the `agents.defaults.model` -> `model_name` migration
-    // (rusty-crab#44) that is the shape a null `model` takes.
+    // (rusty-crab#44) that is the shape a null `model` takes. D-0006.
     //
-    // Map and slice positions keep the wholesale assignment below, and struct
-    // positions too: there Go's null nils the field (`decode.go:905-906`), and how
-    // the port's `Null` renders against that nil has not been measured -- no corpus
-    // case puts a null at such a position -- so changing it without that measurement
-    // would be speculation. The gap is filed rather than left to be discovered.
-    if matches!(overlay, Doc::Null) && matches!(schema, Schema::Scalar { .. }) {
+    // D-0008 extends the guard to two more position classes, both measured on both
+    // sides one process per shape (rusty-crab#46, 29 shapes; Go at the fixture pin
+    // `f2ba0c75`):
+    //
+    // * A **struct** position: a null into a value struct is a no-op and the default
+    //   stands -- `agents`, `gateway`, `session`, `tools`, `heartbeat`, `devices`,
+    //   `voice`, `isolation`, `events`, `hooks`, `evolution`, `build_info` and the
+    //   nested structs under them, measured. Pointer-struct positions
+    //   (`agents.dispatch`, `agents.defaults.routing`) are nilled by Go, but every
+    //   pointer-struct default in the tree is nil -- the schema dump carries no
+    //   pointer-ness, and both positions are absent from the default document -- so
+    //   the no-op renders identically to the nil: absent either way. Measured before
+    //   the fix: Go omits both, the port's null-through rendered `null` where Go
+    //   renders nothing.
+    // * The **channel map**: `ChannelsConfig.UnmarshalJSON` decodes a null into a
+    //   temporary alias and copies zero entries, so the pre-configured default map
+    //   survives -- measured, the sixteen defaults stand in the loaded value. Keyed
+    //   by the Go type name the dump carries, the way the `SkillRegistryConfig` arm
+    //   below is keyed.
+    //
+    // Every other position keeps the wholesale assignment below, and each class is
+    // measured to match under it: other maps nil like Go and render per omitempty
+    // exactly as Go's nil does (`hooks.processes`, `session.identity_links`,
+    // `tools.mcp.servers`); slices nil like Go (`model_list` comes back `"model_list":
+    // null` on both sides, `agents.list` drops through omitempty on both, and
+    // `tools.skills.registries` is rebuilt from the baseline by the skills pass on
+    // both sides). Writing the null through anywhere else would fabricate a value the
+    // document refused -- the tie-break D-0006's option 2 was rejected for.
+    if matches!(overlay, Doc::Null) && null_is_noop(Some(schema)) {
         return;
     }
     let both_objects = base.as_object_mut().is_some() && overlay.as_object().is_some();
@@ -2122,7 +2165,20 @@ fn merge_over(base: &mut Doc, overlay: &Doc, schema: &Schema) {
                         Some(child) => merge_over(&mut slot.1, &v, child),
                         None => slot.1 = v,
                     },
-                    None => base_entries.push((k, v)),
+                    None => {
+                        // The guard at the top of this function only runs when the base
+                        // carries the key and `merge_over` is called for it; a key the base
+                        // does not carry is pushed wholesale, and a null the schema says is
+                        // a no-op must not enter the document through that door either --
+                        // measured (rusty-crab#46): `agents.dispatch` is absent from the
+                        // defaults, and before this guard a null document value was pushed
+                        // and rendered `null` where Go omits the key. Only the null is
+                        // held back: a real value at such a position is the document
+                        // saying something, and it is pushed as before.
+                        if !(matches!(v, Doc::Null) && null_is_noop(child)) {
+                            base_entries.push((k, v));
+                        }
+                    }
                 }
             }
             return;

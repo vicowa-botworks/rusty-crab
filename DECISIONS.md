@@ -403,6 +403,76 @@ Checkpoint: session note #45, recorded before the tests were written.
 
 Decision: D-0007
 
+## D-0008 — An explicit null at a struct or channel-map position is a no-op; every other position keeps D-0006's write-through
+
+Question: rusty-crab#46 measured the port against Go at explicit nulls at struct, map and
+slice positions in `config.json`, and found the port writing the null through at every
+non-scalar position (D-0006 guarded only scalars) where Go keeps the defaults at value
+structs and at `channel_list`. Where should the port's merge stop the null?
+
+State measured before the decision (Go picoclaw `f2ba0c75` -- the conformance fixture's
+pin, whose `pkg/config` is byte-identical to main head -- and the port at this branch's
+base, one process per shape, environment pinned the way `cmd/oracle` pins it, 29 distinct
+shapes, the loaded value re-marshaled by the oracle's own contract; the two-sided diff is
+the tick's `compare-before.txt`):
+
+- 18 of 29 diverge, in four classes:
+  - 14 value-struct positions -- the twelve roots (`agents`, `gateway`, `session`,
+    `tools`, `heartbeat`, `devices`, `voice`, `isolation`, `events`, `hooks`, `evolution`,
+    `build_info`) plus the nested `subturn` and `tools.web`: Go no-ops the null and the
+    default stands; the port rendered `null` where the field has no omitempty and dropped
+    the key where it does.
+  - 2 pointer-struct positions (`agents.dispatch`, `agents.defaults.routing`): Go nils
+    them and both are absent from the rendered value; the port rendered `null`. The
+    schema dump carries no pointer-ness, and every pointer-struct default in the tree is
+    nil, so the no-op rule renders identically to Go's nil -- measured on both shapes.
+  - `channel_list`: `ChannelsConfig.UnmarshalJSON` copies zero entries for a null
+    document, so the sixteen defaults stand; the port rendered `null`.
+  - `tools.skills.registries.clawhub` (a null entry under the struct-elem slice): Go
+    clones the default entry over which it decodes; the port zero-valued it. The fix
+    reaches this one through the existing skills rebuild, which reads the post-merge
+    document: with the null held out, the clone carries the defaults.
+- 11 of 29 already match under D-0006's write-through, and each is measured to keep
+  matching: every slice shape (`model_list` renders `null` on both sides; `agents.list`
+  and `tools.allow_read_paths` drop through omitempty; `tools.skills.registries` at a
+  whole node is rebuilt from the baseline by the skills pass), the other map positions
+  (`hooks.processes`, `session.identity_links`, `tools.mcp.servers` -- Go nils, and the
+  port's `Null` drops through omitempty/omitzero exactly as Go's nil does), the null map
+  entry (`channel_list.telegram` drops on both sides), and the two scalar controls.
+- No corpus case carries a null in a config.json (0 of 219, scanned through every op's
+  content), and the oracle has no null-shape case family, so the replay is silent on
+  every shape above -- the oracle-side gap is filed as vicowa-botworks/picoclaw#45,
+  following D-0007's deferral for the migration key; the pins are in-crate.
+
+Options:
+
+1. Extend `merge_over`'s guard: a null at a `Schema::Struct` position is a no-op, a null
+   at a map position named `ChannelsConfig` is a no-op, and every other position keeps
+   D-0006's write-through.
+2. Make a null a no-op at every position.
+3. Keep writing the null through, and record the divergence in `docs/DIVERGENCES.md`.
+
+Chose: option 1.
+
+Why the tie-break selected it: option 2 breaks the 11 measured matches -- `model_list`
+carries no omitempty, so a no-op there writes thirty models Go threw away, and the
+omitempty maps and slices would come back at defaults where Go renders absence; option 3
+leaves a measured divergence in place for a shape the corpus does not grade, and
+`docs/DIVERGENCES.md` records intentional divergences, not gaps. Option 1 applies exactly
+the rule Go states, at exactly the position classes the measurement covers, and its one
+unmeasured corner -- a null at a struct position whose default is non-nil -- cannot
+occur: every pointer-struct default in the tree is nil, measured. The guard sits at the
+top of `merge_over` and at the struct arm's push path -- the second door a null could
+take: a key the base does not carry is pushed wholesale, and a null at a no-op position
+must not enter through it (`agents.dispatch` is absent from the defaults, so its null
+document value arrived through exactly that door). The push guard is conditional on the
+value being null; the first attempt guarded it unconditionally and dropped real values
+at keys the base did not carry, which the replay caught within one run.
+
+Checkpoint: session note #48, recorded before the edit.
+
+Decision: D-0008
+
 ## D-0009 — The env skeleton ships wired where Go wires it; what stays out is recorded
 
 Question: the supervisor-quarantined skeleton (08a270a) restores the env binding half-built:
@@ -467,3 +537,49 @@ test-helper fix brought back to compiling.
 Checkpoint: 82a7add, recorded before the disposition.
 
 Decision: D-0009
+
+## D-0010 — Sync issue-17 to main before answering review 47's RawMessage ask
+
+Question: PR 47's head (6a3c43d) and main (f790b2a, carrying the #46 null-position work
+merged as PR 48) both append an entry to the tail of DECISIONS.md from merge-base 00f95ca.
+A dry merge reports `CONFLICT (content): Merge conflict in DECISIONS.md`, with lib.rs
+auto-merging. Answer the review by pushing onto the stale head, or sync the branch first?
+
+State measured before the decision:
+
+- `git merge-tree --write-tree HEAD origin/main`, the dry run taken before any merge was
+  started: one conflicted file, DECISIONS.md; `crab-config/src/lib.rs` auto-merges. The
+  conflict is the file tail only: the base ends at D-0007, main appends D-0008 (PR 48,
+  f5d6226), and the branch appends D-0009.
+- main touched nothing else the branch edited: `git diff --stat 00f95ca..f790b2a` is
+  DECISIONS.md, NEXT/issue-46.md, `crab-config/src/lib.rs` and
+  `crab-config/tests/null_positions.rs` only -- no fixture change, so the replay stays at
+  219 cases and the env surface is untouched by the merge.
+- The id union after `git fetch --prune origin` tops out at D-0009 (D-0008 now carries an
+  entry on main), so this entry is D-0010, hand-allocated from the union per the standing
+  rule -- this repository carries no allocator script -- and the review answer that follows
+  takes D-0011.
+
+Options:
+
+1. Merge origin/main into issue-17, resolve the tail by keeping both entries in ascending
+   id order, and record this entry in the merge commit.
+2. Push the review fix onto the stale head and leave the conflict for whoever merges.
+   Refused: the deliverable is a pull request the supervisor can merge, and a known
+   conflict left in place is a gap the next tick inherits.
+3. Rebase the branch onto main. Refused by D-0001's own words: "force-push is denied to
+   this agent and this repository's history is merge-based — squash and rebase merges are
+   disabled on the repo".
+
+Chose: option 1.
+
+Why the tie-break selected it: rule 5 -- the merge is reversible by `git revert -m 1` --
+and rule 6 -- the surrounding code already takes this option: D-0001 settled the same
+shape for PR 39 by merging origin/main into the branch, and this branch's own earlier main
+merge is described in PR 47's body as "a DECISIONS.md tail conflict, resolved with no id
+collision". No block collides: D-0008 and D-0009 are distinct entries from distinct
+decisions, and both are kept byte-identical, verified by diff against each parent's file.
+
+Checkpoint: 370e972, recorded before the merge.
+
+Decision: D-0010
