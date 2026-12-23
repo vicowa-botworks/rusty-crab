@@ -255,8 +255,8 @@ this file as long as observable behaviour is identical. They belong in
 - Blast radius: an install that sets any `PICOCLAW_SKILLS_*` variable loads a different
   config under the port than under the shipped binary; nothing fails loudly. The graded
   surface is untouched: the replay is blind to the shim either way.
-- Closes with: an env-carrying corpus case family pinning the shim's binding (picoclaw-side
-  oracle work first), then the shim itself under issue #17.
+- Closes with: an env-carrying corpus case family pinning the shim's binding
+  (picoclaw#46), then the shim itself under issue #49.
 - Recorded: 2026-12-19, this PR.
 
 ### Gateway host canonicalisation of IP literals is not ported
@@ -279,7 +279,7 @@ this file as long as observable behaviour is identical. They belong in
   the canonical one under Go. Both name the same address, so the bind is the same and only
   the stored string differs.
 - Closes with: the netbind port carrying `NormalizeHostInput`'s IP-literal branch, then a
-  corpus case pinning it.
+  corpus case pinning it -- for the env path, the env-carrying family (picoclaw#46).
 - Recorded: 2026-12-19, this PR.
 
 ### The workspace root never reads `PICOCLAW_HOME`
@@ -299,7 +299,7 @@ this file as long as observable behaviour is identical. They belong in
   graded surface is untouched: no case in the fixture sets the variable.
 - Closes with: a caller-side `GetHome()` equivalent -- the loader honouring the variable
   when the caller has not pinned a home -- and a corpus case pinning it, which needs the
-  env-carrying family first.
+  env-carrying family (picoclaw#46) first.
 - Recorded: 2026-12-19, this PR.
 
 ### Float env values parse under Rust's grammar, not `strconv.ParseFloat`'s
@@ -321,8 +321,8 @@ this file as long as observable behaviour is identical. They belong in
   underscored value is refused by the port and loaded by Go. The only float-typed field is
   a sampling temperature, so the overflow case is the one with a wrong answer, and it needs
   a value no realistic config carries.
-- Closes with: the env-carrying corpus family pinning a float row, then a port of
-  ParseFloat's acceptance set -- or a decision that the table's single float row never
+- Closes with: the env-carrying corpus family (picoclaw#46) pinning a float row, then a port
+  of ParseFloat's acceptance set -- or a decision that the table's single float row never
   needs it.
 - Recorded: 2026-12-19, this PR.
 
@@ -342,8 +342,8 @@ this file as long as observable behaviour is identical. They belong in
   the environment loads a config whose token is the reference string rather than the
   secret; the marshaler masks it (`[NOT_HERE]`), so the file side looks right while the
   running config holds a string that resolves to nothing.
-- Closes with: the `pkg/credential` port and an env-carrying corpus case pinning a resolved
-  secret.
+- Closes with: the `pkg/credential` port and an env-carrying corpus case (picoclaw#46)
+  pinning a resolved secret.
 - Recorded: 2026-12-19, this PR.
 
 ### `json.RawMessage` env bytes that are not JSON are refused at load time
