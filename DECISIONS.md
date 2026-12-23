@@ -696,3 +696,61 @@ divergence entries already name.
 Checkpoint: 00c2d9e, recorded before the filing and the rewiring.
 
 Decision: D-0012
+
+## D-0013 — Record the three review residuals: two new divergence entries and one clause widening the SecureString entry
+
+Question: PR #47's reviews left three findings that no file records (rusty-crab#49 item 4):
+non-UTF-8 env values reading as unset; the credential divergence's scope to the singular
+rows; the float save-side re-rendering the widened RawMessage acceptance makes reachable.
+Record as what?
+
+State measured before the decision:
+
+- Non-UTF-8, both sides measured 2026-12-23: a variable set to the bytes `ff fe` makes the
+  port's lookup (`std::env::var(key).ok()`, the `Lookup` type being `&dyn Fn(&str) ->
+  Option<String>`) return `None` -- the field is skipped as unset -- while caarlos0/env
+  v11.4.1's `env.Parse` binds the same bytes to a `string` field with no error, because
+  `toMap(os.Environ())` splits on `=` without validating. The RawMessage entry above already
+  records the document-side half of this cause (`Doc::String` cannot hold the bytes); this
+  is the environment-side half.
+- The plural rows: the generated table carries 28 `SecureString` and 4
+  `SecureStrings:[]*SecureString` rows. caarlos0/env's `handleSlice` routes any element type
+  implementing `encoding.TextUnmarshaler` through `parseTextUnmarshalers`, which runs
+  `UnmarshalText` per element -- the same `fromRaw`/`resolveKey` path the recorded entry
+  names for the singular. The port's `parse_value` sends `Ty::SecureStrings` through
+  `split_comma`, which keeps raw elements as plain strings, unresolved.
+- Float re-rendering, both sides measured through the real `load`/`save` path: Go's
+  `json.RawMessage` field holds `4.10` and marshals it verbatim, and twenty `57`s marshal as
+  `99999999999999999999`; the port parses the same bytes into the `Doc` tree and saves
+  `4.1` and `100000000000000000000` (measured at d5cdd29). The `Doc` tree holds no raw
+  bytes -- the architectural cause PR #47's re-review named.
+- The reviewer's own suggested fixes, all three on PR #47: "one clause in the module doc or a
+  DIVERGENCES line" (non-UTF-8), "one clause would keep a future reader from scoping it to
+  the 28 singular rows" (plural), "a DIVERGENCES.md line or a follow-up issue when
+  convenient" (float). #49 records item 4 as "three DIVERGENCES lines, or the clauses the
+  reviewer suggested".
+
+Options:
+
+1. Three new divergence entries, one per residual.
+2. Two new entries (non-UTF-8; float re-rendering) plus one clause widening the recorded
+   `SecureString` entry -- title and both bullets -- to the plural rows.
+3. Record nothing until the env-carrying family (picoclaw#46) lands and the residuals can be
+   graded by a corpus case.
+
+Chose: option 2.
+
+Why the tie-break selected it: the plural rows are not a new divergence -- they are the
+recorded one at a wider scope, the same gap (raw reference instead of resolution) on four
+more rows -- and a third entry would split one gap across the file while the clause keeps a
+future reader from re-narrowing it to the 28 singular rows; the file's header wants one
+entry per divergence, and there are two new divergences here, not three. Option 3 waits on
+picoclaw-side work for gaps already measured on both sides, and #49 names the recording as
+the now-actionable half -- the family grades the surface later, but the record is due now.
+Option 1 duplicates the credential gap. Rule 3 (refuse rather than proceed when input is
+missing) cuts the same way: the port refuses or drops what its representation cannot hold,
+and the records say so on both sides.
+
+Checkpoint: 4c0d1a1, recorded before this change.
+
+Decision: D-0013

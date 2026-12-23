@@ -326,15 +326,21 @@ this file as long as observable behaviour is identical. They belong in
   needs it.
 - Recorded: 2026-12-19, this PR.
 
-### `SecureString` env values keep their raw reference instead of resolving it
+### `SecureString` and `SecureStrings` env values keep their raw reference instead of resolving it
 
 - Go: an env-bound `SecureString` reaches `SecureString.UnmarshalText`
   (`pkg/config/config_struct.go:319`), which runs the value through `fromRaw` (`:280`) and
   `resolveKey` (`:301`): a value prefixed `enc://` or `file://` goes through the credential
   resolver (`pkg/credential`, constructed from the security file's path), and a resolution
-  failure fails the parse; every other value passes through unchanged.
+  failure fails the parse; every other value passes through unchanged. The four
+  `SecureStrings:[]*SecureString` rows take the same split: caarlos0/env's `handleSlice`
+  routes any element type implementing `encoding.TextUnmarshaler` through
+  `parseTextUnmarshalers`, which runs `UnmarshalText` per element -- the same
+  `fromRaw`/`resolveKey` path -- so a reference inside a list resolves per element too.
 - Rust: `parse_value` writes the raw string into the document, so an `enc://` or `file://`
-  env value lands in the loaded config as the literal reference.
+  env value lands in the loaded config as the literal reference. The four plural rows take
+  the same path per element: `Ty::SecureStrings` parses through `split_comma`, which splits
+  on `,` and keeps the raw elements as plain strings, unresolved.
 - Why: the credential resolver is a port of its own (`pkg/credential` plus the security
   file's key material), and the conformance environment has no key for it -- no case in the
   fixture can pin a resolved value.
@@ -368,3 +374,51 @@ this file as long as observable behaviour is identical. They belong in
   value, so the corpus cannot grade it; `raw_message_accepts_what_go_accepts` pins the
   acceptance set measured above.
 - Recorded: 2026-12-19, this PR.
+
+### Non-UTF-8 env values read as unset
+
+- Go: `env.Parse` builds its map with `toMap(os.Environ())` (caarlos0/env v11.4.1), which
+  splits each entry on the first `=` without validating either side, so a `PICOCLAW_*`
+  variable holding invalid UTF-8 reaches the field parser as raw bytes: measured, a `string`
+  field bound to the bytes `ff fe` holds them, with no error. Go binds (or refuses the field,
+  per the field's parser) the raw bytes.
+- Rust: the injected lookup is `std::env::var(key).ok()` (`load` in lib.rs), and the `Lookup`
+  type is `&dyn Fn(&str) -> Option<String>`: `std::env::var` fails on such a value with
+  "environment variable was not valid unicode", `.ok()` turns the failure into `None`, and
+  the port skips the field as unset -- measured through the lookup closure itself. The type
+  cannot carry the bytes in the first place.
+- Why: the port's environment boundary is UTF-8 text; a byte-carrying lookup is a change
+  through the `Lookup` parameter into every parser, on a surface no corpus case can grade --
+  a fixture env map is JSON text, and no JSON string carries invalid UTF-8, so the
+  env-carrying family (picoclaw#46) cannot emit this shape either.
+- Blast radius: an install that sets any `PICOCLAW_*` variable to invalid UTF-8 loads the
+  field's default under the port, where Go binds the raw bytes (or refuses the load when the
+  field's parser refuses them); nothing fails loudly. It needs an invalid byte in the
+  environment.
+- Closes with: a lookup carrying `OsString` through to the parser, so a non-UTF-8 value
+  binds or fails as Go's does; the pin is an in-crate test, because the corpus cannot carry
+  the bytes.
+- Recorded: 2026-12-23, this PR.
+
+### Float values in the `json.RawMessage` env row re-render through f64 on save
+
+- Go: a `json.RawMessage` field holds the recorded bytes opaquely and the marshaler writes
+  them verbatim: measured at caarlos0/env v11.4.1 through `load`/`save`, the bytes for `4.10`
+  load with the field holding them and marshal as `4.10`; twenty `57`s marshal as
+  `99999999999999999999`.
+- Rust: `parse_raw_message` (D-0011) parses the same bytes into the `Doc` tree, so they
+  become `Doc::Float(4.1)` and an f64 approximation of 1e20, and save re-renders them through
+  the float formatter: measured through `load`/`save` at d5cdd29, the saved document holds
+  `4.1` and `100000000000000000000`.
+- Why: the `Doc` tree holds parsed values, not raw bytes -- there is no position in the
+  document that can hold `4.10` as `4.10`. The same representation cause as the recorded
+  non-UTF-8 case above: the port's value types hold UTF-8 text and parsed numbers, never the
+  raw bytes Go's carry.
+- Blast radius: the one `json.RawMessage` env row
+  (`PICOCLAW_AGENTS_DEFAULTS_CONTEXT_MANAGER_CONFIG`): after a load binds such a value, the
+  next save rewrites the number -- a trailing zero dropped, an integer beyond f64's exact
+  range approximated. No case in the fixture carries an env value, so the divergence is
+  ungraded until the env-carrying family (picoclaw#46) exists.
+- Closes with: the env-carrying corpus family pinning the row's load+save bytes
+  (picoclaw#46), then a `Doc` position that carries the raw bytes.
+- Recorded: 2026-12-23, this PR.
