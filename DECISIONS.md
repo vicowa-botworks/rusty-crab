@@ -633,3 +633,124 @@ because the acceptance set is the decision: half-aligned is not aligned.
 Checkpoint: 370e972, recorded before the D-0010 merge and this change.
 
 Decision: D-0011
+
+## D-0012 — File the env-carrying family tracker on picoclaw, and re-point the divergence file's dangling closure references
+
+Question: rusty-crab#49 item 1 says the unfinished half of #17 has no open tracker: the
+skills-registry entry's closure names issue #17, which closed with PR #47, and five closure
+conditions in docs/DIVERGENCES.md name an env-carrying corpus family that does not exist and
+has no tracker. Where does the family tracker live, and what do the dangling references
+become?
+
+State measured before the decision:
+
+- The harness half has landed: a `load` op carries an `env` map and the conformance replay
+  applies it hermetically (`with_env` in crates/crab-config/tests/conformance.rs, merged with
+  rusty-crab#43). The oracle half has not: 0 of the 219 cases in config_load_save.json carry
+  an `env` map, and no fixture file contains an `env` key (scanned at d5cdd29); the fixture's
+  only mention of the prefix is the note that every case runs with `PICOCLAW_*` cleared.
+- picoclaw's open queue, read 2026-12-23: #43 (the doubled-prefix tags), #44 (the migration
+  family), #45 (the null-shape family) — three oracle-side family gaps, none env-carrying;
+  picoclaw#42 (the schema-dump env index) is open, CHANGES_REQUESTED. The #44 and #45 issues
+  are the shape this tracker must take.
+- The precedent is D-0007: that unit pinned the migration in-crate and filed the oracle-side
+  gap on vicowa-botworks/picoclaw carrying the measurement table (picoclaw#44, whose "Found
+  by" is rusty-crab#44). #49 says the same of this family: it "does not stand in for the
+  filing".
+- `pkg/config` is byte-identical between the fixture pin f2ba0c75 and picoclaw main head
+  (`git diff` empty), so the oracle-side citations hold at both.
+- The fallback paths were probed on both sides at d5cdd29, not assumed: Go's `load` returns
+  `DefaultConfig()` before `env.Parse` on a missing file and on a ≤10-byte document, and the
+  port's `load` returns early on the same two shapes, so a case landing on a fallback binds
+  nothing on either side. The probe's first two runs disagreed until the early-return was
+  traced; the agreement is real (memory #2359), and the tracker carries the note so the
+  family's cases stay on the ordinary path.
+
+Options:
+
+1. File the family tracker on vicowa-botworks/picoclaw carrying the measurement (the
+   D-0007/picoclaw#44 shape), and re-point every dangling closure reference: the
+   skills-registry entry's "under issue #17" becomes "under issue #49", and the five closures
+   that named a family with no tracker now name the filed issue.
+2. File nothing on picoclaw and let rusty-crab#49 stand as the tracker, leaving the closure
+   references as they are.
+3. File the tracker on picoclaw only, leaving docs/DIVERGENCES.md untouched.
+
+Chose: option 1.
+
+Why the tie-break selected it: option 2 leaves #49's own complaint true — the issue says the
+family needs its own tracker in picoclaw and that #49 names the gap but does not stand in for
+the filing — and leaves five closure conditions pointing at a family nothing tracks. Option 3
+fixes the picoclaw queue but leaves the divergence file dangling, which is half of #49's item
+1. Option 1 is the shape the surrounding code already takes twice over (picoclaw#44,
+picoclaw#45), and it is the only option that makes every recorded closure condition
+resolvable. The filing is a gap report on the repo that owns the gap, which is the established
+route for oracle-side gaps, not a change to picoclaw's code; the skill's escalation list
+covers decisions about this repo's code, and #49 names this filing as required work.
+
+The filed issue is picoclaw#46, "The oracle has no case family that emits env-carrying cases,
+so the env surface cannot be conformance-graded" (OPEN, filed 2026-12-23), carrying the
+measurement, the fallback-path note, and the shapes the family must cover — the ones the
+divergence entries already name.
+
+Checkpoint: 00c2d9e, recorded before the filing and the rewiring.
+
+Decision: D-0012
+
+## D-0013 — Record the three review residuals: two new divergence entries and one clause widening the SecureString entry
+
+Question: PR #47's reviews left three findings that no file records (rusty-crab#49 item 4):
+non-UTF-8 env values reading as unset; the credential divergence's scope to the singular
+rows; the float save-side re-rendering the widened RawMessage acceptance makes reachable.
+Record as what?
+
+State measured before the decision:
+
+- Non-UTF-8, both sides measured 2026-12-23: a variable set to the bytes `ff fe` makes the
+  port's lookup (`std::env::var(key).ok()`, the `Lookup` type being `&dyn Fn(&str) ->
+  Option<String>`) return `None` -- the field is skipped as unset -- while caarlos0/env
+  v11.4.1's `env.Parse` binds the same bytes to a `string` field with no error, because
+  `toMap(os.Environ())` splits on `=` without validating. The RawMessage entry above already
+  records the document-side half of this cause (`Doc::String` cannot hold the bytes); this
+  is the environment-side half.
+- The plural rows: the generated table carries 28 `SecureString` and 4
+  `SecureStrings:[]*SecureString` rows. caarlos0/env's `handleSlice` routes any element type
+  implementing `encoding.TextUnmarshaler` through `parseTextUnmarshalers`, which runs
+  `UnmarshalText` per element -- the same `fromRaw`/`resolveKey` path the recorded entry
+  names for the singular. The port's `parse_value` sends `Ty::SecureStrings` through
+  `split_comma`, which keeps raw elements as plain strings, unresolved.
+- Float re-rendering, both sides measured through the real `load`/`save` path: Go's
+  `json.RawMessage` field holds `4.10` and marshals it verbatim, and twenty `57`s marshal as
+  `99999999999999999999`; the port parses the same bytes into the `Doc` tree and saves
+  `4.1` and `100000000000000000000` (measured at d5cdd29). The `Doc` tree holds no raw
+  bytes -- the architectural cause PR #47's re-review named.
+- The reviewer's own suggested fixes, all three on PR #47: "one clause in the module doc or a
+  DIVERGENCES line" (non-UTF-8), "one clause would keep a future reader from scoping it to
+  the 28 singular rows" (plural), "a DIVERGENCES.md line or a follow-up issue when
+  convenient" (float). #49 records item 4 as "three DIVERGENCES lines, or the clauses the
+  reviewer suggested".
+
+Options:
+
+1. Three new divergence entries, one per residual.
+2. Two new entries (non-UTF-8; float re-rendering) plus one clause widening the recorded
+   `SecureString` entry -- title and both bullets -- to the plural rows.
+3. Record nothing until the env-carrying family (picoclaw#46) lands and the residuals can be
+   graded by a corpus case.
+
+Chose: option 2.
+
+Why the tie-break selected it: the plural rows are not a new divergence -- they are the
+recorded one at a wider scope, the same gap (raw reference instead of resolution) on four
+more rows -- and a third entry would split one gap across the file while the clause keeps a
+future reader from re-narrowing it to the 28 singular rows; the file's header wants one
+entry per divergence, and there are two new divergences here, not three. Option 3 waits on
+picoclaw-side work for gaps already measured on both sides, and #49 names the recording as
+the now-actionable half -- the family grades the surface later, but the record is due now.
+Option 1 duplicates the credential gap. Rule 3 (refuse rather than proceed when input is
+missing) cuts the same way: the port refuses or drops what its representation cannot hold,
+and the records say so on both sides.
+
+Checkpoint: 4c0d1a1, recorded before this change.
+
+Decision: D-0013
