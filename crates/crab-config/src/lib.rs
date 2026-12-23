@@ -538,10 +538,9 @@ pub fn load(path: &Path, home: &str) -> Result<Config, Error> {
     // `env.Parse(cfg)` runs *before* the channel list -- config.go:1518, ahead of
     // `InitChannelList` at :1523 -- so the root pass is the first refusal after the ladder
     // and its error joins this same set: a bad root value refuses the load before any channel
-    // is touched. `applySkillsRegistryEnvCompat` (config.go:1521) sits between the two and is
-    // deliberately not ported; it materialises the clawhub/github registry entries even with
-    // the environment cleared, so a partial port would change the loaded value on cases the
-    // corpus already grades. Recorded in DIVERGENCES.md with the reason.
+    // is touched. `applySkillsRegistryEnvCompat` (config.go:1521) sits between the two and
+    // runs there below; it has no refusal of its own -- every parse failure is ignored
+    // silently -- so it cannot join this error set.
     // Go captures the file's host before `env.Parse` (`gatewayHostBeforeEnv :=
     // cfg.Gateway.Host`, config.go:1516): the root pass binds `PICOCLAW_GATEWAY_HOST`
     // itself, and the shim below resolves from the value the file gave, not the one the
@@ -554,7 +553,16 @@ pub fn load(path: &Path, home: &str) -> Result<Config, Error> {
 
     let env_lookup = &|key: &str| std::env::var(key).ok();
     let mut validation = match env::apply_root_pass(&mut merged, env::env_table(), env_lookup) {
-        Ok(()) => channels::init_channel_list(&mut merged, &config_schema(), env_lookup),
+        Ok(()) => {
+            // Go's position, stage for stage: the env compat shim runs after `env.Parse`
+            // succeeded and before `InitChannelList` (config.go:1521). It binds the
+            // thirteen `PICOCLAW_SKILLS_REGISTRIES_*` names onto the two built-in
+            // registry entries -- see [`skills::apply_skills_registry_shim`] for
+            // what the shim does, the positions it inherits, and why the corpus-blind
+            // port is safe to carry (D-0014).
+            skills::apply_skills_registry_shim(&mut merged, &mut secure_tokens, env_lookup);
+            channels::init_channel_list(&mut merged, &config_schema(), env_lookup)
+        }
         Err(reason) => Err(Error::Env(reason)),
     };
 

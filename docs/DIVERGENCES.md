@@ -236,29 +236,6 @@ this file as long as observable behaviour is identical. They belong in
   ordering this port already has is the answer the corpus would pin.
 - Recorded: 2026-11-14, this PR.
 
-### `crates/crab-config` does not apply the skills-registry env-compat shim
-
-- Go: `applySkillsRegistryEnvCompat` (`pkg/config/config.go:1521`, reached between `env.Parse`
-  at :1518 and `InitChannelList` at :1523) materialises the clawhub and github registry
-  entries and binds the `PICOCLAW_SKILLS_*` names on a presence basis; it sets the two
-  registry values even when the relevant environment is absent. Every field of Go's
-  `SkillRegistryConfig` carries `env:"-"`, so those names are read only by this shim and
-  never by the env library.
-- Rust: `load` has no equivalent. The port's `DefaultConfig` already carries both built-in
-  registry entries, so the loaded document agrees with Go without the shim on every shape
-  the corpus grades.
-- Why: the corpus cannot grade the shim -- no case in the 219 sets any environment variable,
-  and the oracle's case families cannot emit one. The port's defaults already carry what the
-  shim would materialise, so the graded surface agrees; porting the rest of the shim's
-  binding would be writing behaviour no recorded case can check -- the "inventing the
-  expected bytes" this file's header exists to prevent.
-- Blast radius: an install that sets any `PICOCLAW_SKILLS_*` variable loads a different
-  config under the port than under the shipped binary; nothing fails loudly. The graded
-  surface is untouched: the replay is blind to the shim either way.
-- Closes with: an env-carrying corpus case family pinning the shim's binding
-  (picoclaw#46), then the shim itself under issue #49.
-- Recorded: 2026-12-19, this PR.
-
 ### Gateway host canonicalisation of IP literals is not ported
 
 - Go: `resolveGatewayHostFromEnv` (`pkg/config/gateway.go:54`) runs the host string through
