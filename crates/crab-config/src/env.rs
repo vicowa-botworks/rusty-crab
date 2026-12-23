@@ -194,7 +194,7 @@ pub fn env_table() -> &'static EnvTable {
 /// `strconv.ParseBool`. The accepted spellings are exactly Go's: the single characters and
 /// the three casings of each word. Anything else -- including `"yes"`, `"2"`, `""` -- is an
 /// error, which is what makes a bad bool a refusal on the root pass.
-fn parse_bool(v: &str) -> Result<bool, String> {
+pub(crate) fn parse_bool(v: &str) -> Result<bool, String> {
     match v {
         "1" | "t" | "T" | "true" | "True" | "TRUE" => Ok(true),
         "0" | "f" | "F" | "false" | "False" | "FALSE" => Ok(false),
@@ -210,7 +210,7 @@ fn parse_int32(v: &str) -> Result<i32, String> {
 }
 
 /// `strconv.ParseInt(v, 10, 64)`.
-fn parse_int64(v: &str) -> Result<i64, String> {
+pub(crate) fn parse_int64(v: &str) -> Result<i64, String> {
     v.parse::<i64>()
         .map_err(|_| format!("strconv.ParseInt: parsing {v:?}: invalid syntax"))
 }

@@ -754,3 +754,94 @@ and the records say so on both sides.
 Checkpoint: 4c0d1a1, recorded before this change.
 
 Decision: D-0013
+
+## D-0014 — Port the skills-registry env compat shim now, pin the measured behaviour in-crate, and defer the corpus scoring to picoclaw#46
+
+Question: rusty-crab#49 item 1 is the unfinished tail of #17: `applySkillsRegistryEnvCompat`
+(`pkg/config/config.go:1554-1635`) is the one picoclaw load-stage behaviour the port does not
+carry. The entry in `docs/DIVERGENCES.md` closed with a family-first order -- an env-carrying
+corpus family first (picoclaw#46), then the shim -- and D-0013's "Why" cites *inventing the
+expected bytes* as the reason not to port now. The family is still open with no PR in flight
+(verified at the moment of action: picoclaw's open PRs are #40 and #42 only). Port now, or hold
+the delivery until the fixture carries the cases?
+
+State measured before the decision:
+
+- The old entry's premise is wrong about the graded surface. Go runs the shim on *every*
+  `LoadConfig`, and the corpus replays with every `PICOCLAW_*` cleared (`cmd/oracle`'s
+  `pinConfigEnv`, cmd/oracle/config.go:49). Go's `DefaultConfig` materialises both registries
+  with non-nil empty `Param` maps, so under a cleared environment the shim writes back exactly
+  what the document already held: the 219 recorded bytes already include the shim's effect, and
+  the replay stays the arbiter of a faithful port rather than a hazard. Verified two ways: the
+  Go side at `614f35c7` (probe shape s01 below), and the port with the shim wired -- 219 of 219
+  still match byte for byte, read under `--nocapture`.
+- The Go behaviour, measured one process per shape against `614f35c7` under the oracle's own
+  environment contract (HOME pinned to `/home/oracle`, every `PICOCLAW_*` cleared, then the
+  shape's variables set; the probe module is in the tick's scratch tree
+  `/tmp/plock-unclaimed-49-6VB9eI/probe`, its `go.mod` mirroring picoclaw's require block so
+  the dependency graph is the cached one):
+
+  | shape | variables | Go's loaded registries (or save artifact) |
+  | --- | --- | --- |
+  | s01 | none | `clawhub {https://clawhub.ai, true}` + `github {https://github.com, true}` -- the defaults, untouched |
+  | s02 | CLAWHUB_ENABLED=0 | enabled false |
+  | s20 | CLAWHUB_ENABLED=" 0 " | enabled false -- `TrimSpace` before `ParseBool` |
+  | s03 | CLAWHUB_ENABLED=" t " | enabled true -- trimmed |
+  | s04 | CLAWHUB_ENABLED=yes | unchanged -- parse failure ignored silently |
+  | s05 | CLAWHUB_BASE_URL=" https://example.test/ " | verbatim, spaces kept -- no trim on strings |
+  | s06 | CLAWHUB_AUTH_TOKEN=ghp_probe1 (save) | document `auth_token: [NOT_HERE]`; `.security.yml` `skills.registries.clawhub.auth_token: ghp_probe1` |
+  | s07 | CLAWHUB_AUTH_TOKEN="" over a document credential (save) | key gone from the document; `.security.yml` renders `registries: {}` |
+  | s08 | CLAWHUB_TIMEOUT=" 45 " | param `timeout: 45` -- trimmed `Atoi` |
+  | s09 | CLAWHUB_TIMEOUT=abc | no key |
+  | s10 | CLAWHUB_TIMEOUT=+7 | param `timeout: 7` -- the sign is Atoi's |
+  | s11 | CLAWHUB_TIMEOUT=99999999999999999999 | no key -- overflow is a failure, ignored |
+  | s12 | GITHUB_ENABLED=TRUE | enabled true |
+  | s13 | GITHUB_PROXY=http://proxy.test | param `proxy` |
+  | s14 | GITHUB_AUTH_TOKEN=ghp_probe2 (save) | the s06 split on the github side |
+  | s15 | CLAWHUB_{SEARCH,SKILLS,DOWNLOAD}_PATH | the three param keys |
+  | s16 | GITHUB_BASE_URL=https://github.example.test | replaced |
+  | s17 | `registries: null` + CLAWHUB_ENABLED=0 | the D-0008/D-0006 null no-op stands, then the bind lands on the defaults |
+  | s18 | a `custom` registry + CLAWHUB_BASE_URL + GITHUB_ENABLED=f | `custom` stands; keys render sorted |
+  | s19 | MAX_ZIP_SIZE=" 1024 ", MAX_RESPONSE_SIZE=notanumber | `max_zip_size: 1024`; no response-size key |
+
+- The port's landing zone was read before the decision, not assumed: `Registry`/`read`/`to_doc`
+  (src/skills.rs) already mirror `SkillRegistryConfig`'s rendering; `Config::secure_tokens` is
+  the credential list the save-side `unmask_registry_tokens` reads, and that function only
+  writes registries that already carry the `auth_token` key -- so an empty binding has to drop
+  the list entry as well as leave the key absent (memory #2380's rule, confirmed against the
+  code). `load` hardcodes `std::env::var(key).ok()` as the lookup; the shim takes the same
+  `env::Lookup` the root pass takes, so the non-UTF-8 gap (D-0013) is inherited, not invented.
+- `cargo test` runs integration-test binaries sequentially (measured: two 1.5s sleeps in one
+  invocation finish in 3.98s), so process-environment pins inside test binaries need only a
+  per-file mutex -- the same shape conformance.rs's `with_env` already uses.
+
+Options:
+
+1. Port the shim now (`skills::apply_skills_registry_shim`, wired at config.go:1521's
+   stage), pin the measured behaviour in-crate on the D-0007 pattern, and leave picoclaw#46 as
+   the tracker for the corpus scoring. Remove the divergence entry when the code lands.
+2. Hold the shim until picoclaw#46's family lands, per the entry's recorded closure order.
+3. Hand-write env-carrying cases into the fixture.
+
+Chose: option 1.
+
+Why the tie-break selected it: option 2's ordering was written when the entry believed the
+shim would change graded bytes; the measurement above shows the graded surface is neutral under
+a cleared environment, so holding buys nothing the replay does not already grade, and leaves
+install-time behaviour divergent (#49's blast-radius line) for a fixture that has no date.
+Option 3 is the same inversion of the fixture's contract D-0007 rejected: a hand-written case
+is a claim about Go nobody measured end-to-end through the generator. Option 1 pins every
+measured shape today -- the in-crate tests cite these s-numbers -- and hands the corpus work
+the issue that already carries the measurement. The entry's closure condition (family, then
+shim) is re-ordered, not ignored: the family stays open, and when it lands it grades the port
+through the fixture with no further crab-side work -- the harness half (`with_env`,
+rusty-crab#43) is already merged.
+
+Positions the port inherits rather than decides, recorded so the pins cannot be read as
+endorsements: the secret rows bind opaque text (the credential resolver divergence, recorded
+before this entry); the lookup reads as unset on non-UTF-8 values (D-0013's entry); parse
+failures are silent (Go's own rule).
+
+Checkpoint: 8253978, recorded before the probe ran.
+
+Decision: D-0014

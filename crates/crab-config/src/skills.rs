@@ -71,6 +71,7 @@
 //!   those, on the strength of `Set` refusing an empty name, with no case pinning it.
 
 use crate::doc::Doc;
+use crate::env;
 use crate::yaml::Security;
 use crate::Error;
 
@@ -670,6 +671,213 @@ fn set(list: &mut Vec<(String, Registry)>, name: &str, registry: Registry) {
     }
 }
 
+/// What the shim does with a bound value: the variant is the Go statement.
+///
+/// `Bool` is `strconv.ParseBool` on the trimmed text, `Text` the value verbatim,
+/// `Secret` `*NewSecureString(value)`, `Param` a `Param` key at the value verbatim,
+/// `ParamInt` `strconv.Atoi` on the trimmed text. The five are the whole surface:
+/// every one of the thirteen bindings is one of them, and the Go source carries no
+/// sixth.
+enum Binding {
+    Bool,
+    Text,
+    Secret,
+    Param(&'static str),
+    ParamInt(&'static str),
+}
+
+/// The nine clawhub rows, in the order Go reads them (`config.go:1570-1604`).
+///
+/// The names are not in the generated env table, and must not be added to it: the
+/// table is the `env:"..."` struct-tag surface -- root-pass fields and the `tools`
+/// struct -- and every field of `SkillRegistryConfig` carries `env:"-"`
+/// (`config.go:1209-1213`), so caarlos0/env never binds these names and the root
+/// pass cannot see them. They are the compat shim's private surface, spelled here
+/// the way Go spells them in the `envSkills*` constants (`config.go:1217-1229`).
+const CLAWHUB_ENV: [(&str, Binding); 9] = [
+    ("PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_ENABLED", Binding::Bool),
+    ("PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_BASE_URL", Binding::Text),
+    (
+        "PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_AUTH_TOKEN",
+        Binding::Secret,
+    ),
+    (
+        "PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_SEARCH_PATH",
+        Binding::Param("search_path"),
+    ),
+    (
+        "PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_SKILLS_PATH",
+        Binding::Param("skills_path"),
+    ),
+    (
+        "PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_DOWNLOAD_PATH",
+        Binding::Param("download_path"),
+    ),
+    (
+        "PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_TIMEOUT",
+        Binding::ParamInt("timeout"),
+    ),
+    (
+        "PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_MAX_ZIP_SIZE",
+        Binding::ParamInt("max_zip_size"),
+    ),
+    (
+        "PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_MAX_RESPONSE_SIZE",
+        Binding::ParamInt("max_response_size"),
+    ),
+];
+
+/// The four github rows, in the order Go reads them (`config.go:1608-1632`).
+const GITHUB_ENV: [(&str, Binding); 4] = [
+    ("PICOCLAW_SKILLS_REGISTRIES_GITHUB_ENABLED", Binding::Bool),
+    ("PICOCLAW_SKILLS_REGISTRIES_GITHUB_BASE_URL", Binding::Text),
+    (
+        "PICOCLAW_SKILLS_REGISTRIES_GITHUB_AUTH_TOKEN",
+        Binding::Secret,
+    ),
+    (
+        "PICOCLAW_SKILLS_REGISTRIES_GITHUB_PROXY",
+        Binding::Param("proxy"),
+    ),
+];
+
+/// `applySkillsRegistryEnvCompat` (`config.go:1554-1635`), in its stage on the
+/// load ladder: after `env.Parse` succeeded and before `InitChannelList`
+/// (config.go:1521). It binds the thirteen `PICOCLAW_SKILLS_REGISTRIES_*` names
+/// onto the two built-in registry entries and force-materialises both entries
+/// even when nothing is set. Named after its sibling the way the port names the
+/// other compat shim (`env::apply_telegram_streaming_shim`): Go's suffix drops,
+/// "shim" stays.
+///
+/// The port carries the shim with the corpus blind to it, and that is a measured
+/// position rather than a hope: Go's `DefaultConfig` materialises both registries
+/// with non-nil empty `Param` maps, so under a cleared environment the shim writes
+/// back what the document already held and the 219-case replay -- which runs with
+/// every `PICOCLAW_*` cleared, the way `cmd/oracle` pins it -- grades the shape
+/// unchanged (D-0014, shape s01; the probe is in the scratch tree the decision
+/// records). The env-carrying corpus family is deferred to picoclaw#46, which is
+/// the whole reason this port is the pin today.
+///
+/// Three positions the shim inherits rather than decides:
+///
+/// * The secret rows bind **opaque text**: `NewSecureString` goes `fromRaw` ->
+///   `resolveKey`, and the credential resolver is the divergence already recorded
+///   in `docs/DIVERGENCES.md` ("`SecureString` references are not resolved"), so
+///   an `enc://` or `file://` value lands as the reference text it is. The shim
+///   does not invent a resolver.
+/// * The lookup is the caller's `env::Lookup`, and through `load` that is
+///   `std::env::var(key).ok()` -- so a value that is not valid UTF-8 reads as
+///   unset, the gap recorded under the non-UTF-8 lookup entry. caarlos0/env binds
+///   those bytes; this shim's Go counterpart (`os.LookupEnv` + raw bytes) does
+///   too, and closing that half needs the same picoclaw-side work as the env
+///   family.
+/// * Parse failures are ignored silently -- no error joins the load's refusal
+///   set, in Go or here.
+///
+/// The credential bookkeeping follows the `secure_tokens` rule: a non-empty
+/// binding replaces the entry in place or appends one, and an empty binding drops
+/// the entry *and* leaves the document's `auth_token` key absent --
+/// `unmask_registry_tokens` only writes registries that already carry the key, so
+/// a stale list entry would be a credential nothing reads but `secure_tokens()`
+/// still reports. Measured both ways against picoclaw `614f35c7` under the
+/// oracle's environment contract: a new token lands as `[NOT_HERE]` in the
+/// document and the real bytes in `.security.yml`; an empty token over a document
+/// credential leaves the key gone and `.security.yml` rendering `registries: {}`.
+/// The probe shapes and their outputs are recorded in D-0014.
+pub fn apply_skills_registry_shim(
+    merged: &mut Doc,
+    secure_tokens: &mut Vec<(String, String)>,
+    lookup: env::Lookup,
+) {
+    // Go's `if cfg == nil { return }` has no counterpart: the document always
+    // exists. The registries node is a name-keyed object by this stage -- the
+    // rebuild above wrote it and nothing on the ladder between here and there
+    // leaves another shape standing -- so any other shape is one this pass has
+    // never seen and Go's typed slice has no equivalent to mirror.
+    let Some(Doc::Object(_)) = merged.path(&["tools", "skills", "registries"]) else {
+        return;
+    };
+    for (name, table) in [("clawhub", &CLAWHUB_ENV[..]), ("github", &GITHUB_ENV[..])] {
+        let mut registry = match merged.path(&["tools", "skills", "registries", name]) {
+            Some(node) => {
+                let mut registry = Registry::default();
+                registry.read(node);
+                // The document holds the mask, not the credential: the real bytes
+                // are in `secure_tokens`, which is the source of truth for the
+                // save-side unmask. Reading the key back would put the literal
+                // `[NOT_HERE]` into the credential this pass may replace.
+                registry.auth_token = secure_tokens
+                    .iter()
+                    .find(|(key, _)| key == name)
+                    .map(|(_, token)| token.clone())
+                    .unwrap_or_default();
+                registry
+            }
+            // Go's `Get` miss: materialise the zero entry (`config.go:1559-1566`,
+            // `:1608-1615`). Unreachable through `load` -- the defaults carry both
+            // built-ins and nothing removes them without the rebuild writing the
+            // baseline back -- but the branch is mirrored rather than the
+            // unreachability trusted, and pinned by the unit test below.
+            None => Registry::default(),
+        };
+        for (var, binding) in table {
+            let Some(raw) = lookup(var) else {
+                continue;
+            };
+            match binding {
+                // `strings.TrimSpace` then `ParseBool`, through the same parser the
+                // root pass and the telegram shim run; the error arm is the silent
+                // ignore above.
+                Binding::Bool => {
+                    if let Ok(value) = env::parse_bool(raw.trim()) {
+                        registry.enabled = value;
+                    }
+                }
+                // No trim: the value lands verbatim, spaces included (D-0014
+                // shape s05 pins the spaces).
+                Binding::Text => registry.base_url = raw,
+                Binding::Secret => registry.auth_token = raw,
+                Binding::Param(key) => registry.set_param(key, &Doc::String(raw)),
+                // `strconv.Atoi` is `ParseInt(v, 10, 64)`; the trim is the
+                // shim's own, as Go's `strings.TrimSpace` around the call is.
+                Binding::ParamInt(key) => {
+                    if let Ok(value) = env::parse_int64(raw.trim()) {
+                        registry.set_param(key, &Doc::Int(value));
+                    }
+                }
+            }
+        }
+        // Go's `Set` (`config.go:1606`, `:1634`): force the name -- the object is
+        // keyed by it already -- replace the first match, append when none. The
+        // append lands at the end and the object sorts after, because Go's
+        // marshal renders a map (`map[string]SkillRegistryConfig`) and this
+        // position's schema is a slice that is not a JSON array, so the port's
+        // renderer does not sort it for us.
+        let entry = registry.to_doc();
+        let Some(entries) = merged
+            .get_mut_at("tools")
+            .and_then(|tools| tools.get_mut_at("skills"))
+            .and_then(|skills| skills.get_mut_at("registries"))
+            .and_then(Doc::as_object_mut)
+        else {
+            continue; // the shape was verified above; this node is the one verified
+        };
+        match entries.iter_mut().find(|(key, _)| key == name) {
+            Some(slot) => slot.1 = entry,
+            None => entries.push((name.to_string(), entry)),
+        }
+        entries.sort_by(|a, b| a.0.cmp(&b.0));
+        // The credential list mirrors the binding (see the function doc).
+        if registry.auth_token.is_empty() {
+            secure_tokens.retain(|(key, _)| key != name);
+        } else if let Some(slot) = secure_tokens.iter_mut().find(|(key, _)| key == name) {
+            slot.1 = registry.auth_token.clone();
+        } else {
+            secure_tokens.push((name.to_string(), registry.auth_token.clone()));
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -939,5 +1147,380 @@ mod tests {
             Some(&Doc::Bool(true)),
             "the sequence form was not read: {registries:?}"
         );
+    }
+
+    // -----------------------------------------------------------------------
+    // The env compat shim (D-0014), pinned through the closure lookup rather
+    // than the process environment: the binding table, the parse semantics and
+    // the credential bookkeeping are graded without touching anything
+    // process-wide. The end-to-end shapes -- the ones the probe measured
+    // against Go -- are pinned in `tests/skills_registry_env_compat.rs`,
+    // which cites the same s-numbers.
+    // -----------------------------------------------------------------------
+
+    fn shim_lookup<'a>(
+        map: &'a std::collections::HashMap<&'a str, &'a str>,
+    ) -> impl Fn(&str) -> Option<String> + 'a {
+        move |key: &str| map.get(key).map(|value| (*value).to_string())
+    }
+
+    /// The document the loader hands the shim: `DefaultConfig`'s two built-ins,
+    /// the shape the probe's cleared shape (s01) measured Go holding.
+    fn baseline_registries() -> Doc {
+        Doc::Object(vec![
+            (
+                "clawhub".to_string(),
+                Doc::Object(vec![
+                    (
+                        "base_url".to_string(),
+                        Doc::String("https://clawhub.ai".to_string()),
+                    ),
+                    ("enabled".to_string(), Doc::Bool(true)),
+                ]),
+            ),
+            (
+                "github".to_string(),
+                Doc::Object(vec![
+                    (
+                        "base_url".to_string(),
+                        Doc::String("https://github.com".to_string()),
+                    ),
+                    ("enabled".to_string(), Doc::Bool(true)),
+                ]),
+            ),
+        ])
+    }
+
+    fn shimmed(vars: &[(&str, &str)]) -> (Doc, Vec<(String, String)>) {
+        let mut merged = document(vec![("registries", baseline_registries())]);
+        let mut tokens = Vec::new();
+        let map: std::collections::HashMap<&str, &str> = vars.iter().copied().collect();
+        apply_skills_registry_shim(&mut merged, &mut tokens, &shim_lookup(&map));
+        (merged, tokens)
+    }
+
+    fn shimmed_entry(vars: &[(&str, &str)], name: &str) -> Doc {
+        let (merged, _) = shimmed(vars);
+        registry_of(
+            merged
+                .path(&["tools", "skills", "registries"])
+                .expect("the node"),
+            name,
+        )
+    }
+
+    #[test]
+    fn the_shim_is_neutral_with_no_variables_bound() {
+        // D-0014's neutrality argument, at the unit level: Go's `DefaultConfig`
+        // materialises both registries, so with every variable cleared the shim
+        // writes back what the document already held and the replay -- which
+        // clears the environment -- grades the shape unchanged. Probe shape s01.
+        let mut merged = document(vec![("registries", baseline_registries())]);
+        let before = merged.clone();
+        let mut tokens = Vec::new();
+        let empty: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();
+        apply_skills_registry_shim(&mut merged, &mut tokens, &shim_lookup(&empty));
+        assert_eq!(merged, before, "the cleared pass moved the document");
+        assert!(tokens.is_empty(), "the cleared pass invented a credential");
+    }
+
+    #[test]
+    fn bool_bindings_are_parsebool_and_trimmed() {
+        // The twelve spellings `strconv.ParseBool` accepts, the trim on either
+        // side of them, and the silent ignore of everything else. D-0014 shapes
+        // s02, s03, s04 and s20.
+        for value in ["1", "t", "T", "TRUE", "true", "True", " 1 ", " t "] {
+            let entry = shimmed_entry(
+                &[("PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_ENABLED", value)],
+                "clawhub",
+            );
+            assert_eq!(
+                entry.get("enabled"),
+                Some(&Doc::Bool(true)),
+                "the value {value:?} must bind true"
+            );
+        }
+        for value in ["0", "f", "F", "FALSE", "false", "False", " 0 "] {
+            let entry = shimmed_entry(
+                &[("PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_ENABLED", value)],
+                "clawhub",
+            );
+            assert_eq!(
+                entry.get("enabled"),
+                Some(&Doc::Bool(false)),
+                "the value {value:?} must bind false"
+            );
+        }
+        for value in ["yes", "2", "", "01", "true!"] {
+            let entry = shimmed_entry(
+                &[("PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_ENABLED", value)],
+                "clawhub",
+            );
+            assert_eq!(
+                entry.get("enabled"),
+                Some(&Doc::Bool(true)),
+                "the value {value:?} must be ignored silently, leaving the prior value"
+            );
+        }
+    }
+
+    #[test]
+    fn int_bindings_are_atoi_on_trimmed_text() {
+        // Trim, the sign `Atoi` carries, and the two failures -- a word and an
+        // overflow -- that leave no key. D-0014 shapes s08, s09, s10 and s11.
+        let cases = [
+            (" 45 ", Some(45)),
+            ("+7", Some(7)),
+            ("-3", Some(-3)),
+            ("0", Some(0)),
+            ("abc", None),
+            ("", None),
+            ("99999999999999999999", None),
+            ("1.5", None),
+            ("0x10", None),
+        ];
+        for (value, expected) in cases {
+            let entry = shimmed_entry(
+                &[("PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_TIMEOUT", value)],
+                "clawhub",
+            );
+            match expected {
+                Some(number) => assert_eq!(
+                    entry.get("timeout"),
+                    Some(&Doc::Int(number)),
+                    "the value {value:?} must bind the number"
+                ),
+                None => assert_eq!(
+                    entry.get("timeout"),
+                    None,
+                    "the value {value:?} must leave no key"
+                ),
+            }
+        }
+    }
+
+    #[test]
+    fn text_and_param_bindings_land_verbatim() {
+        // The string rows carry no trim -- the spaces are part of the value
+        // (D-0014 shape s05) -- and the path rows land under their Param keys.
+        let entry = shimmed_entry(
+            &[
+                (
+                    "PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_BASE_URL",
+                    " https://example.test/ ",
+                ),
+                ("PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_SEARCH_PATH", "/sp"),
+                ("PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_SKILLS_PATH", "/kp"),
+                ("PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_DOWNLOAD_PATH", "/dp"),
+            ],
+            "clawhub",
+        );
+        assert_eq!(
+            entry.get("base_url"),
+            Some(&Doc::String(" https://example.test/ ".to_string())),
+            "the string rows carry no trim: {entry:?}"
+        );
+        assert_eq!(
+            entry.get("search_path"),
+            Some(&Doc::String("/sp".to_string()))
+        );
+        assert_eq!(
+            entry.get("skills_path"),
+            Some(&Doc::String("/kp".to_string()))
+        );
+        assert_eq!(
+            entry.get("download_path"),
+            Some(&Doc::String("/dp".to_string()))
+        );
+    }
+
+    #[test]
+    fn secret_bindings_are_opaque_and_mirror_the_list() {
+        // The resolver divergence, inherited: an `enc://` reference lands as the
+        // reference text it is, never as a resolved secret -- the port has no
+        // resolver to consult, and the shim does not invent one. The list
+        // mirrors the binding. D-0014 shape s06 for the document half.
+        let (merged, tokens) = shimmed(&[(
+            "PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_AUTH_TOKEN",
+            "enc://references/are/text",
+        )]);
+        assert_eq!(
+            tokens,
+            vec![(
+                "clawhub".to_string(),
+                "enc://references/are/text".to_string()
+            )],
+            "the list must hold the real bytes: {tokens:?}"
+        );
+        let entry = registry_of(
+            merged
+                .path(&["tools", "skills", "registries"])
+                .expect("the node"),
+            "clawhub",
+        );
+        assert_eq!(
+            entry.get("auth_token"),
+            Some(&Doc::String("[NOT_HERE]".to_string())),
+            "the document must hold the mask: {entry:?}"
+        );
+    }
+
+    #[test]
+    fn an_empty_token_drops_the_list_entry_and_the_key() {
+        // The save-side rule: `unmask_registry_tokens` only writes registries
+        // that already carry the key, so an empty binding has to leave no key
+        // and no list entry. D-0014 shape s07: Go's `.security.yml` renders
+        // `registries: {}` under the same shape.
+        let mut merged = document(vec![(
+            "registries",
+            Doc::Object(vec![(
+                "clawhub".to_string(),
+                Doc::Object(vec![
+                    (
+                        "base_url".to_string(),
+                        Doc::String("https://clawhub.ai".to_string()),
+                    ),
+                    ("enabled".to_string(), Doc::Bool(true)),
+                    (
+                        "auth_token".to_string(),
+                        Doc::String("[NOT_HERE]".to_string()),
+                    ),
+                ]),
+            )]),
+        )]);
+        let mut tokens = vec![("clawhub".to_string(), "ghp_doc".to_string())];
+        let map = std::collections::HashMap::from([(
+            "PICOCLAW_SKILLS_REGISTRIES_CLAWHUB_AUTH_TOKEN",
+            "",
+        )]);
+        apply_skills_registry_shim(&mut merged, &mut tokens, &shim_lookup(&map));
+        assert!(
+            tokens.is_empty(),
+            "the list must not keep a credential the document dropped: {tokens:?}"
+        );
+        let entry = registry_of(
+            merged
+                .path(&["tools", "skills", "registries"])
+                .expect("the node"),
+            "clawhub",
+        );
+        assert!(!has_token(&entry), "the key must be gone: {entry:?}");
+    }
+
+    #[test]
+    fn a_missing_entry_is_materialised_at_zero_values() {
+        // Go's `Get` miss: a zero-valued entry with the name forced. Unreachable
+        // through `load` -- the defaults carry both builtins -- but mirrored
+        // rather than the unreachability trusted.
+        let mut merged = document(vec![(
+            "registries",
+            Doc::Object(vec![(
+                "custom".to_string(),
+                Doc::Object(vec![
+                    ("base_url".to_string(), Doc::String(String::new())),
+                    ("enabled".to_string(), Doc::Bool(true)),
+                ]),
+            )]),
+        )]);
+        let mut tokens = Vec::new();
+        let map = std::collections::HashMap::from([(
+            "PICOCLAW_SKILLS_REGISTRIES_GITHUB_BASE_URL",
+            "https://github.example.test",
+        )]);
+        apply_skills_registry_shim(&mut merged, &mut tokens, &shim_lookup(&map));
+        let registries = merged
+            .path(&["tools", "skills", "registries"])
+            .expect("the node");
+        let Doc::Object(entries) = registries else {
+            panic!("the registries node must be an object, got {registries:?}");
+        };
+        let names: Vec<&str> = entries.iter().map(|(key, _)| key.as_str()).collect();
+        assert_eq!(
+            names,
+            vec!["clawhub", "custom", "github"],
+            "both builtins materialise and the object sorts: {names:?}"
+        );
+        let github = registry_of(registries, "github");
+        assert_eq!(
+            github.get("base_url"),
+            Some(&Doc::String("https://github.example.test".to_string())),
+            "the bound row lands on the materialised entry: {github:?}"
+        );
+        assert_eq!(github.get("enabled"), Some(&Doc::Bool(false)));
+        let clawhub = registry_of(registries, "clawhub");
+        assert_eq!(
+            clawhub.get("base_url"),
+            Some(&Doc::String(String::new())),
+            "an unbound row materialises at zero values: {clawhub:?}"
+        );
+        assert_eq!(clawhub.get("enabled"), Some(&Doc::Bool(false)));
+    }
+
+    #[test]
+    fn the_github_rows_bind_their_own_four_names() {
+        // D-0014 shapes s12, s13, s14 and s16.
+        let (merged, tokens) = shimmed(&[
+            ("PICOCLAW_SKILLS_REGISTRIES_GITHUB_ENABLED", "TRUE"),
+            (
+                "PICOCLAW_SKILLS_REGISTRIES_GITHUB_BASE_URL",
+                "https://github.example.test",
+            ),
+            ("PICOCLAW_SKILLS_REGISTRIES_GITHUB_AUTH_TOKEN", "ghp_probe2"),
+            (
+                "PICOCLAW_SKILLS_REGISTRIES_GITHUB_PROXY",
+                "http://proxy.test",
+            ),
+        ]);
+        let registries = merged
+            .path(&["tools", "skills", "registries"])
+            .expect("the node");
+        let entry = registry_of(registries, "github");
+        assert_eq!(entry.get("enabled"), Some(&Doc::Bool(true)));
+        assert_eq!(
+            entry.get("base_url"),
+            Some(&Doc::String("https://github.example.test".to_string()))
+        );
+        assert_eq!(
+            entry.get("proxy"),
+            Some(&Doc::String("http://proxy.test".to_string()))
+        );
+        assert_eq!(
+            entry.get("auth_token"),
+            Some(&Doc::String("[NOT_HERE]".to_string()))
+        );
+        assert_eq!(
+            tokens,
+            vec![("github".to_string(), "ghp_probe2".to_string())]
+        );
+        let clawhub = registry_of(registries, "clawhub");
+        assert_eq!(
+            clawhub.get("base_url"),
+            Some(&Doc::String("https://clawhub.ai".to_string())),
+            "the github rows must not touch clawhub: {clawhub:?}"
+        );
+        assert!(!has_token(&clawhub));
+    }
+
+    #[test]
+    fn the_guard_declines_a_node_that_is_not_an_object() {
+        // Every shape on the load path leaves an object here -- the rebuild
+        // wrote it -- so the decline is the stand-in for Go's typed slice having
+        // no counterpart, and a pin of that stand-in rather than of a reachable
+        // shape.
+        for node in [
+            Doc::Null,
+            Doc::String("x".to_string()),
+            Doc::Array(Vec::new()),
+        ] {
+            let mut merged = document(vec![("registries", node.clone())]);
+            let before = merged.clone();
+            let mut tokens = Vec::new();
+            let empty: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();
+            apply_skills_registry_shim(&mut merged, &mut tokens, &shim_lookup(&empty));
+            assert_eq!(
+                merged, before,
+                "the non-object node {node:?} must be left alone"
+            );
+        }
     }
 }
