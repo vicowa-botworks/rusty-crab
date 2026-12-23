@@ -62,3 +62,44 @@ out in worktree `/home/aibot/prj/wt/issue-49`, based on origin/main `d5cdd29`.
   load/save re-rendering measurement), `utf8probe/` (the lookup measurement) and
   `issue-body.md` (the filed issue's body). The durable record is the two new
   DIVERGENCES entries, the widened clause, and D-0012/D-0013.
+## 2026-12-23, later tick on the same branch: the shim port landed (D-0014)
+
+Written by the tick that picked up the unfinished tail of #49 after PR #51 merged
+(`e24d22f`). Branch `issue-49`, same worktree. This section supersedes the two
+"still owed" bullets above it -- the shim port and the review on PR #51 -- and
+carries the rest forward.
+
+- Delivered: `skills::apply_skills_registry_shim`, the port of picoclaw's
+  `applySkillsRegistryEnvCompat` (`config.go:1554-1635`), wired at the same stage
+  of the load ladder (`config.go:1521`, after `env.Parse`, before `InitChannelList`).
+  Thirteen `PICOCLAW_SKILLS_REGISTRIES_*` names, presence-based lookup through the
+  same `env::Lookup` the root pass takes, `TrimSpace` on the bool/int rows only,
+  parse failures ignored silently, secret rows as opaque text (the credential
+  resolver divergence is inherited, not reimplemented), both built-in entries
+  force-materialised. The credential bookkeeping mirrors the save side: a non-empty
+  binding updates the masked `auth_token` and the `secure_tokens` list together; an
+  empty binding drops both, because `unmask_registry_tokens` only writes registries
+  that already carry the key. The divergence entry is removed with the code.
+- The ordering the old entry recorded (family first, then shim) was re-ordered on
+  measurement, not ignored: Go's `DefaultConfig` materialises both registries, so
+  the shim is neutral under a cleared environment and the recorded corpus bytes
+  already include its effect. Probed 20 shapes one process per shape against
+  picoclaw `614f35c7` under the oracle's own environment contract; with the shim
+  wired the replay still reads 219 of 219. The family stays deferred to picoclaw#46
+  (open, no PR in flight); when it lands it grades these shapes through the fixture,
+  with the harness half (rusty-crab#43) already merged. D-0014 carries the table.
+- The pins: 20 integration shapes in
+  `crates/crab-config/tests/skills_registry_env_compat.rs` (citing the probe's
+  s-numbers, environment guarded per file), 9 unit pins in `src/skills.rs` for the
+  arms the load path cannot reach (zero-value materialisation, the non-object
+  guard). Gates at `68e636a`, each read under its own exit code: fmt 0, clippy
+  `-D warnings` all-targets all-features 0, `cargo test --all-targets` 0 (162 unit,
+  20 new integration pins, replay green), fixtures step 0 with 219 config cases.
+- Still owed, carried forward unchanged: the env-error wording pass (item 3, waits
+  on picoclaw#42 -- open, CHANGES_REQUESTED, and merging it is not a unit's move);
+  the fixture bump when picoclaw#46's family lands (one corpus change at a time,
+  per rusty-crab#32's precedent); a review on the new PR (supervisor's verb).
+- The constraints section above still holds. This tick's probes are scratch, not
+  deliverable: `/tmp/plock-unclaimed-49-6VB9eI/probe/` holds the Go measurement
+  module (`run.sh`, `results/s01..s20`) and the oracle-contract harness. The
+  durable record is D-0014, the shim, and the two pin files.
