@@ -56,6 +56,7 @@ mod schema;
 mod skills;
 mod validate;
 mod yaml;
+mod zerofill;
 
 pub use defaults::{assert_table_shape, default_config, BUILTIN_MODEL_COUNT, TOP_LEVEL_KEYS};
 pub use doc::{from_json, Doc, Parsed};
@@ -628,6 +629,14 @@ pub fn load(path: &Path, home: &str) -> Result<Config, Error> {
     // the file never mentioned. Reaching them is exactly what makes the succeeding path's
     // deferred write differ from the refusing path's.
     apply_dm_scope(&mut merged);
+
+    // rusty-crab#50 / D-0015: materialise the document-added entries. Go decoded every
+    // entry the document supplied into a fresh zero element, so the fields the document
+    // omitted come back at Go's zero and render; `merge_over` adopted them whole, and the
+    // walk here fills what the document left unstated. It runs after every stage that
+    // edits the document and before the save-side serialisation, so the loaded value and
+    // a save of it carry the same entry.
+    zerofill::zero_fill(&mut merged, &config_schema());
 
     let mut config = Config {
         document: merged,
