@@ -926,3 +926,62 @@ exists to avoid.
 Checkpoint: 5abb074, recorded before the module was written.
 
 Decision: D-0015
+
+## D-0016 — Fix the two `map_or_else` sites clippy 0.1.101 denies in this branch, rather than deliver a red PR or silence the lint
+
+Question: PR #54's CI Clippy step failed at head `a866fbd` with exit code 101 while every gate
+passes on the machine's default toolchain. Where does the fix live -- in this branch, as a lint
+suppression, or not at all?
+
+State measured before the decision:
+
+- The failing step is Clippy, not Format: the job's per-step conclusions (read through the
+  unauthenticated API -- the repository is public) show Set up/checkout/toolchain/cache/Format
+  success and Clippy failure, with Test and Fixtures skipped; the check run's failure annotation
+  reads "Process completed with exit code 101.", cargo's own error exit. The logs are unreachable
+  through the broker -- its argument parser refuses run ids above 2^32-1 (measured:
+  `run-view --id 51694408679` answers "argument 'id' must be a number"; `--id 4294967295` parses
+  and answers HTTP 404) -- and every current run id is above that bound, so the public API is the
+  diagnostic route.
+- The toolchain moved under the branch. Stable is 1.101.0, built 2026-12-22, channel manifest
+  dated 2026-12-24; the machine's default is 1.100.1 (clippy 0.1.100). CI's run of
+  2026-12-25T00:30Z is the first run on this branch and resolves `@stable` to 1.101.0. The same
+  clippy invocation reproduced locally under 1.101.0 exits 101 with two
+  `clippy::unnecessary_lazy_evaluations` errors, reported at `crates/crab-config/src/schema.rs`
+  lines 403 and 416 as read 2026-12-25 pre-fix, both quoting the arm
+  `elem: Box::new(value.get("elem").map_or_else(` -- the `Some("map")` and `Some("slice")` cases
+  of `from_value`. The identical invocation under 1.100.1 exits 0.
+- The two sites are main's code, untouched by this branch
+  (`git diff origin/main..HEAD -- crates/crab-config/src/schema.rs` empty), and the branch's run
+  is the first CI run after the stable switch -- the green Dec 23 main and issue-49 runs predate
+  the 2026-12-24 channel date.
+- The substituted default is a pure struct construction (`Schema::Scalar { omit: None,
+  name: None, marshaler: false }`): no captures, no side effects, one discarded stack value at
+  schema-load time when the map/slice position carries no `elem` key. Clippy's own help names the
+  fix: "use `map_or` instead".
+- The four gates were re-measured on this tree under 1.100.1 before the fix: fmt 0, clippy 0 (6
+  of 6 crates, forced re-check), test 0 (all suites), fixtures 0 (6 files, 219 config cases).
+
+Options:
+
+1. Fix the two sites in this branch: `map_or_else(|| ..., from_value)` becomes
+   `map_or(..., from_value)`, the change clippy itself proposes, with the full gate set re-run
+   under 1.101.0.
+2. Silence the lint at the two sites with `#[allow(clippy::unnecessary_lazy_evaluations)]`.
+3. Deliver the PR red and hand the toolchain drift to the supervisor.
+
+Chose: option 1.
+
+Why the tie-break selected it: option 1 touches the fewest files (one, `schema.rs`), is
+reversible by `git revert` alone, and keeps the gate a gate. Option 2 spends an allow to turn a
+red step green while the code keeps the shape the lint names -- silencing the gate rather than
+passing it. Option 3 delivers a PR whose check rollup the supervisor's merge read refuses on a
+failing check, when the fix is two words and the behaviour is measured identical: after the
+change, under CI's own toolchain 1.101.0, fmt 0 (and 0 under 1.100.1 -- no rustfmt drift),
+clippy 0 with 6 of 6 crates, test 0 with 18 suites, 305 passed 0 failed, the six zerofill pins
+green, and the replay reading "219 cases match
+github.com/sipeed/picoclaw@f2ba0c7524 (cmd/oracle)" under `--nocapture`.
+
+Checkpoint: ba032a5, recorded before the edit.
+
+Decision: D-0016
