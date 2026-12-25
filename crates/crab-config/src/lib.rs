@@ -456,6 +456,11 @@ pub fn load(path: &Path, home: &str) -> Result<Config, Error> {
     // reports one unknown key twice, `config.json contains unknown field(s): nonsense,
     // nonsense`, the same doubled-seam failure the security *merge* had.
     let mut merged = default_config(home);
+    // The pre-merge defaults tree, for the pointer-struct rule in `zero_fill`
+    // (rusty-crab#53, D-0017): a struct position the defaults document leaves out is
+    // a Go pointer, and a document object at it allocates a fresh element. Taken
+    // here the same way `baseline_registries` is taken from this tree below.
+    let defaults_base = merged.clone();
     // The baseline `tools.skills.registries` before the document is merged over it. Go decodes
     // the file *into* the defaults, so a document whose `registries` is not a mapping leaves
     // the builtins standing, and after `merge_over` the answer is no longer in the document.
@@ -633,10 +638,13 @@ pub fn load(path: &Path, home: &str) -> Result<Config, Error> {
     // rusty-crab#50 / D-0015: materialise the document-added entries. Go decoded every
     // entry the document supplied into a fresh zero element, so the fields the document
     // omitted come back at Go's zero and render; `merge_over` adopted them whole, and the
-    // walk here fills what the document left unstated. It runs after every stage that
-    // edits the document and before the save-side serialisation, so the loaded value and
-    // a save of it carry the same entry.
-    zerofill::zero_fill(&mut merged, &config_schema());
+    // walk here fills what the document left unstated. rusty-crab#53 / D-0017 extended it
+    // to the struct positions the defaults leave nil -- Go pointers, whose document
+    // objects allocate a fresh element the same way. It runs after every stage that edits
+    // the document and before the save-side serialisation, so the loaded value and a save
+    // of it carry the same entry, and `defaults_base` is the pre-merge tree the pointer-struct
+    // rule reads.
+    zerofill::zero_fill(&mut merged, &config_schema(), &defaults_base);
 
     let mut config = Config {
         document: merged,
