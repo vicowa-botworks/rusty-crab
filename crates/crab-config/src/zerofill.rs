@@ -10,25 +10,31 @@
 //!
 //! # What Go actually does, measured
 //!
-//! One process per shape at picoclaw `f2ba0c75` (the corpus's pinned commit, which the
-//! 1.26.9 oracle cannot build against -- see issue #50), the loader's own `loadConfig`
-//! over a fresh `DefaultConfig()`, rendered with `json.MarshalIndent`. The twelve shapes
-//! that exercise every in-scope map/slice position, and their LOADED subtrees:
+//! One process per shape at picoclaw `f2ba0c75` (the commit the conformance fixture is
+//! pinned to, whose `pkg/config` is byte-identical to the fork head), through a probe
+//! module that `replace`s onto a clean `git archive` tree of the pin, built
+//! `GOPROXY=off` with the go1.26.9 toolchain from the module cache; the loader's own
+//! `LoadConfig` over a fresh `DefaultConfig()`, environment pinned the way `cmd/oracle`
+//! pins it (`HOME` at the `/home/oracle` sentinel, every `PICOCLAW_*` cleared), the
+//! loaded subtree re-marshaled by `encoding/json` so field order follows the struct
+//! declarations. The twelve shapes that exercise every in-scope map/slice position, and
+//! their LOADED subtrees -- re-measured cell for cell on 2026-12-24, because the first
+//! table this module carried disagreed with the committed D-0015 measurement:
 //!
-//! | shape | document | measured |
+//! | shape | document | Go's loaded subtree, measured |
 //! |---|---|---|
-//! | s1 | `tools.mcp.servers` entry `{command}` | `{"command":"c","enabled":false,"args":[],"env":{},"headers":{}}` |
-//! | s2 | same + `enabled` before `command` | key order is Go's declaration order, not the document's |
-//! | s3 | entry `{name,transport}` | no `url` (omitempty), no `tools` (nil) |
-//! | s4 | entry `{name,url,tools:["x"]}` | all present fields kept |
-//! | s5 | `agents.list` entry `{id}` | `{"id":"a"}` (model/subagents are nil pointers) |
-//! | s6 | same + `model.primary` | nested struct decoded into the fresh entry |
-//! | s7 | `agents.dispatch.rules` entry `{agent}` | `{"agent":"x","when":{}}` -- a value struct with only omitempty fields renders `{}` |
-//! | s8 | `agents.dispatch:{}` | `{}` -- DispatchConfig's only field is omitempty |
-//! | s9 | `agents.defaults.routing:{}` | zero-filled (`enabled:false` ...) -- **divergent, out of scope**: a *struct position*, not an entry; see D-0015 |
-//! | s10 | `hooks.builtins` entry `{}` | key order again |
-//! | s11 | `isolation.expose_paths` string items | strings pass through |
-//! | s12 | `hooks.processes` entry `{id}` | `{"id":"a","name":"","event":"","agent_id":"","timeout_ms":0,"workdir":"","enabled":false,"max_instances":1,"priority":0}` |
+//! | s1 | `tools.mcp.servers.s1 = {command:"c"}` | `{"s1":{"enabled":false,"command":"c"}}` |
+//! | s2 | same + `url,enabled,args` spelled out of declaration order | `{"s1":{"enabled":true,"command":"c","args":["a"],"url":"u"}}` -- declaration order, not document order |
+//! | s3 | `tools.mcp.servers = {}` | the `servers` key is absent -- an empty map renders through the field's own `omitempty`, as it does in picoclaw |
+//! | s4 | `agents.list = [{id:"a1"}]` | `[{"id":"a1"}]` |
+//! | s5 | `agents.list = [{id:"a1"},{name:"n2"}]` | `[{"id":"a1"},{"id":"","name":"n2"}]` -- `id` carries no omitempty, so the zero renders |
+//! | s6 | `agents.list = [{id,model:{primary},subagents}]` | `[{"id":"a1","model":"m","subagents":{"allow_agents":["b"]}}]` -- nested structs decode into the fresh entry, and `model` collapses through its marshaller |
+//! | s7 | `agents.dispatch.rules = [{agent:"x"}]` | `{"rules":[{"agent":"x","when":{}}]}` -- `when` is a value struct whose every field is omitempty, so its zero renders `{}` |
+//! | s8 | `agents.dispatch = {}` | `{}` -- every field of DispatchConfig is omitempty |
+//! | s9 | `agents.defaults.routing = {}` | `{"enabled":false,"light_model":"","threshold":0}` -- **divergent, out of scope**: a *struct position*, not an entry; see D-0015 |
+//! | s10 | `isolation.expose_paths = [{mode,source}]` | `[{"source":"s","mode":"m"}]` -- declaration order; `target` omitted at zero |
+//! | s11 | `hooks.processes.p1 = {command:["c"]}` | `{"p1":{"enabled":false,"command":["c"]}}` |
+//! | s12 | `hooks.builtins.b1 = {}` | `{"b1":{"enabled":false}}` |
 //!
 //! The corpus does not grade any of these positions today (no case adds an MCP server,
 //! a hook, or an expose path; its `agents.list` and `dispatch.rules` entries are
