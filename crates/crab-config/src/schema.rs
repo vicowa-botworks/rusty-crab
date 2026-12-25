@@ -400,8 +400,8 @@ fn from_value(value: &Value) -> Schema {
             }
         }
         Some("map") => Schema::Map {
-            elem: Box::new(value.get("elem").map_or_else(
-                || Schema::Scalar {
+            elem: Box::new(value.get("elem").map_or(
+                Schema::Scalar {
                     omit: None,
                     name: None,
                     marshaler: false,
@@ -413,8 +413,8 @@ fn from_value(value: &Value) -> Schema {
             marshaler,
         },
         Some("slice") => Schema::Slice {
-            elem: Box::new(value.get("elem").map_or_else(
-                || Schema::Scalar {
+            elem: Box::new(value.get("elem").map_or(
+                Schema::Scalar {
                     omit: None,
                     name: None,
                     marshaler: false,

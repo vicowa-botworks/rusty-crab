@@ -845,3 +845,143 @@ failures are silent (Go's own rule).
 Checkpoint: 8253978, recorded before the probe ran.
 
 Decision: D-0014
+
+## D-0015 — Materialise document-added entries with a schema-driven zero-fill walk, and file the struct-position class apart
+
+Question: rusty-crab#50 -- an entry only the document provides renders without the zero fields Go
+writes, because `merge_over`'s wholesale-adoption arms hand the overlay through as-is. The issue's
+measured shape: `tools.mcp.servers.s1 = {"command":"c"}` loads `{"enabled":false,"command":"c"}`
+in Go and `{"command":"c"}` in the port. Where does the materialisation live, and what is its
+scope?
+
+State measured before the decision:
+
+- Go's mechanism, at the fixture's pin `f2ba0c75` (whose `pkg/config` is byte-identical to the
+  fork head `614f35c7` -- `git diff` empty): decoding allocates a fresh element per document
+  entry (`reflect.New(t.Elem())`, `encoding/json/decode.go`'s object and array arms), and
+  `json.Marshal` writes every field the omit options cannot drop. The port's schema dump carries
+  the element shapes -- kind, name, omit, and `json_fields` in declaration order -- so the walk
+  has everything it needs except pointer-ness (#1970).
+- Twelve shapes measured one process per shape at `f2ba0c75` under the oracle's environment
+  contract (HOME sentinel, every `PICOCLAW_*` cleared), probe `zerofill2` in the tick's scratch
+  tree, re-marshaled from the loaded subtree so field order follows the struct declarations:
+
+  | shape | document | Go's loaded subtree | the port before the fix |
+  | --- | --- | --- | --- |
+  | s1 | `servers.s1 = {command}` | `{"enabled":false,"command":"c"}` | `{"command":"c"}` -- the issue's shape |
+  | s2 | `servers.s1 = {url,command,enabled,args}` | declaration order | document order |
+  | s3 | `servers = {}` | wrapper artifact -- the probe's wrapper re-declares the field without omitempty; both sides omit the empty map | -- |
+  | s4 | `list = [{id}]` | `{"id":"a1"}` | equal |
+  | s5 | `list = [{id},{name}]` | `{"id":"a1"},{"id":"","name":"n2"}` | second entry missing `id` |
+  | s6 | `list = [{id,model,subagents}]` | nested structs decoded into the fresh entry | equal |
+  | s7 | `dispatch.rules = [{agent}]` | `{"agent":"x","when":{}}` | `when` missing |
+  | s8 | `dispatch = {}` | `{}` -- every field omitempty | equal |
+  | s9 | `defaults.routing = {}` | `{"enabled":false,"light_model":"","threshold":0}` | `{}` -- **struct position, a different mechanism** |
+  | s10 | `expose_paths = [{mode,source}]` | `{"source":"s","mode":"m"}` | document order |
+  | s11 | `processes.p1 = {command}` | `{"enabled":false,"command":["c"]}` | `enabled` missing |
+  | s12 | `builtins.b1 = {}` | `{"enabled":false}` | `enabled` missing |
+
+- The corpus does not grade these positions: no case adds an MCP server, a hook or an expose
+  path (the 246 `mcp` grep hits are the default rendering's own section), and the `agents.list`
+  and `dispatch.rules` cases carry complete entries the walk rebuilds to the same value -- the
+  219-case replay stays green, verified with the walk wired.
+- Four element types carry entries another path owns: `Channel` (channels rebuild, the issue's
+  own control), `SkillRegistryConfig` (the env shim and `secure_tokens` read the `auth_token`
+  key, #2380), `ModelConfig` and `SecureString` (`model_list` is expand's table -- `loadConfig`
+  drops the default slice wholesale when the document provides one -- and a SecureString entry
+  is a string the object guard passes through). Selection is by the Go element type name the
+  dump carries, the `registry_elem` name-arm pattern (#2006), not by field path.
+- Pointer-ness is absent from the dump (#1970), so the walk fills every absent struct field as
+  a value struct. The error direction is safe: a pointer field Go leaves nil with omitempty
+  renders nothing here either, and no position in the dump combines a pointer with a
+  non-omitempty field (s5/s6's nil pointers, `Model` and `Subagents`, are both omitempty).
+- The pins can go red: with the walk's call commented out, all six in-crate tests fail; with it
+  wired, all six pass and the replay holds.
+
+Options:
+
+1. A schema-driven walk (`src/zerofill.rs`) inserted on the succeeding path after `apply_dm_scope`
+   -- the last stage that edits the document -- adopting every document-added map entry and
+   slice item at the in-scope positions, skipping owned element types by name, with in-crate
+   pins on D-0007's pattern and the struct-position class filed apart.
+2. Extend `multikey::materialise` to cover the positions. Its helper is model_list-specific and
+   owned by the expand stage; the walk it would become is option 1 with a different name.
+3. Materialise at render time (in `apply_omit`) instead of at load. The saved file would still
+   diverge -- Go's `SaveConfig` writes the loaded, materialised value -- and the load-side
+   `Config::document` would keep carrying half-filled entries.
+
+Chose: option 1.
+
+Why the tie-break selected it: the issue's "What a fix needs" names this walk and cites
+`multikey.rs`'s `materialise` as the precedent, so option 2 is the same work with worse naming
+and option 3 leaves the save side divergent, which the corpus does grade on every save case.
+The insertion point is the one place every document-editing stage has run and the rejecting
+path's early return has not: the loaded value and a save of it carry the same entry, which is
+what Go does. The struct-position class (s9) is a different mechanism -- Go allocates a pointer
+struct the defaults leave nil, where an entry is decoded into a fresh element -- and the issue
+scopes itself to entries, so it is filed apart rather than folded in: folding it in would need
+the pointer-ness the dump lacks (#1970), and a guess there is exactly what the skip table
+exists to avoid.
+
+Checkpoint: 5abb074, recorded before the module was written.
+
+Decision: D-0015
+
+## D-0016 — Fix the two `map_or_else` sites clippy 0.1.101 denies in this branch, rather than deliver a red PR or silence the lint
+
+Question: PR #54's CI Clippy step failed at head `a866fbd` with exit code 101 while every gate
+passes on the machine's default toolchain. Where does the fix live -- in this branch, as a lint
+suppression, or not at all?
+
+State measured before the decision:
+
+- The failing step is Clippy, not Format: the job's per-step conclusions (read through the
+  unauthenticated API -- the repository is public) show Set up/checkout/toolchain/cache/Format
+  success and Clippy failure, with Test and Fixtures skipped; the check run's failure annotation
+  reads "Process completed with exit code 101.", cargo's own error exit. The logs are unreachable
+  through the broker -- its argument parser refuses run ids above 2^32-1 (measured:
+  `run-view --id 51694408679` answers "argument 'id' must be a number"; `--id 4294967295` parses
+  and answers HTTP 404) -- and every current run id is above that bound, so the public API is the
+  diagnostic route.
+- The toolchain moved under the branch. Stable is 1.101.0, built 2026-12-22, channel manifest
+  dated 2026-12-24; the machine's default is 1.100.1 (clippy 0.1.100). CI's run of
+  2026-12-25T00:30Z is the first run on this branch and resolves `@stable` to 1.101.0. The same
+  clippy invocation reproduced locally under 1.101.0 exits 101 with two
+  `clippy::unnecessary_lazy_evaluations` errors, reported at `crates/crab-config/src/schema.rs`
+  lines 403 and 416 as read 2026-12-25 pre-fix, both quoting the arm
+  `elem: Box::new(value.get("elem").map_or_else(` -- the `Some("map")` and `Some("slice")` cases
+  of `from_value`. The identical invocation under 1.100.1 exits 0.
+- The two sites are main's code, untouched by this branch
+  (`git diff origin/main..HEAD -- crates/crab-config/src/schema.rs` empty), and the branch's run
+  is the first CI run after the stable switch -- the green Dec 23 main and issue-49 runs predate
+  the 2026-12-24 channel date.
+- The substituted default is a pure struct construction (`Schema::Scalar { omit: None,
+  name: None, marshaler: false }`): no captures, no side effects, one discarded stack value at
+  schema-load time when the map/slice position carries no `elem` key. Clippy's own help names the
+  fix: "use `map_or` instead".
+- The four gates were re-measured on this tree under 1.100.1 before the fix: fmt 0, clippy 0 (6
+  of 6 crates, forced re-check), test 0 (all suites), fixtures 0 (6 files, 219 config cases).
+
+Options:
+
+1. Fix the two sites in this branch: `map_or_else(|| ..., from_value)` becomes
+   `map_or(..., from_value)`, the change clippy itself proposes, with the full gate set re-run
+   under 1.101.0.
+2. Silence the lint at the two sites with `#[allow(clippy::unnecessary_lazy_evaluations)]`.
+3. Deliver the PR red and hand the toolchain drift to the supervisor.
+
+Chose: option 1.
+
+Why the tie-break selected it: option 1 touches the fewest files (one, `schema.rs`), is
+reversible by `git revert` alone, and keeps the gate a gate. Option 2 spends an allow to turn a
+red step green while the code keeps the shape the lint names -- silencing the gate rather than
+passing it. Option 3 delivers a PR whose check rollup the supervisor's merge read refuses on a
+failing check, when the fix is two words and the behaviour is measured identical: after the
+change, under CI's own toolchain 1.101.0, fmt 0 (and 0 under 1.100.1 -- no rustfmt drift),
+clippy 0 with 6 of 6 crates, test 0 with 18 suites, 305 passed 0 failed, the six zerofill pins
+green, and the replay reading "219 cases match
+github.com/sipeed/picoclaw@f2ba0c7524 (cmd/oracle)" under `--nocapture`.
+
+Checkpoint: ba032a5, recorded before the edit.
+
+Decision: D-0016
