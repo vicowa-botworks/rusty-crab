@@ -23,19 +23,18 @@
 //! s6-agents-list-nest  list = [{id,model,subagents}]              nested structs decoded into the entry
 //! s7-dispatch-add      dispatch.rules = [{agent}]                 {"agent":"x","when":{}}
 //! s8-dispatch-empty    dispatch = {}                               {} -- every field omitempty
-//! s9-routing-empty     defaults.routing = {}                       zero-filled -- struct position, out of scope
+//! s9-routing-empty     defaults.routing = {}                       zero-filled -- see pointer_struct_positions
 //! s10-expose-paths     expose_paths = [{mode,source}]             {"source":"s","mode":"m"}
 //! s11-hooks-processes  processes.p1 = {command}                   {"enabled":false,"command":["c"]}
 //! s12-hooks-builtins   builtins.b1 = {}                            {"enabled":false}
 //! ```
 //!
-//! Two shapes are deliberately not pinned. s3 measured `"servers":null` because the probe's
+//! One shape is deliberately not pinned. s3 measured `"servers":null` because the probe's
 //! wrapper re-declares the field without `omitempty` and Go's nil map marshals as `null`;
 //! picoclaw's own rendering omits the empty map, and so does the port -- nothing to grade.
-//! s9 is a *struct position*, not an entry: Go allocates the pointer struct and zero-fills it
-//! (`{"enabled":false,"light_model":"","threshold":0}`), the port renders `{}`. The issue
-//! scopes the fix to map/slice entries, so the gap is filed apart and the pin would only
-//! cement the divergence.
+//! s9 was the second: a *struct position*, not an entry, which #50 scoped apart because the
+//! fix would only cement the divergence. rusty-crab#53 (D-0017) closed that gap -- the walk
+//! now materialises the pointer struct -- and the pin lives in `pointer_struct_positions.rs`.
 //!
 //! The corpus does not grade these positions today -- no case adds an MCP server, a hook, an
 //! expose path, and its `agents.list` and `dispatch.rules` entries are complete -- so these

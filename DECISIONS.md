@@ -985,3 +985,81 @@ github.com/sipeed/picoclaw@f2ba0c7524 (cmd/oracle)" under `--nocapture`.
 Checkpoint: ba032a5, recorded before the edit.
 
 Decision: D-0016
+
+## D-0017 — Materialise document objects at defaults-nil struct positions in the zero-fill walk, keyed on the defaults document rather than a hand-kept pointer list
+
+Question: rusty-crab#53 -- an object provided at `agents.defaults.routing` loads as `{}` in
+crab-config, where Go picoclaw allocates a fresh `RoutingConfig` and zero-fills it. The walk
+D-0015 added adopts map and slice entries only, and filed the struct-position class apart. How
+far does the fix extend, and keyed on what?
+
+State measured before the decision:
+
+- Go side, measured at the fixture's pin `f2ba0c75` (`pkg/config` byte-identical to main head),
+  one process per shape, environment pinned the way `cmd/oracle` pins it (`HOME=/home/oracle`,
+  every `PICOCLAW_*` cleared), loaded value re-marshaled by `encoding/json`:
+  `routing:{}` loads `{"enabled":false,"light_model":"","threshold":0}`;
+  `{"enabled":true}` loads `{"enabled":true,"light_model":"","threshold":0}`;
+  `{"threshold":0.5,"light_model":"m"}` loads `{"enabled":false,"light_model":"m","threshold":0.5}`
+  -- declaration order, not document order; a save of the first shape writes the materialised
+  struct into `config.json`. `routing:42` is refused by both binaries (`expected
+  config.RoutingConfig but got number`). `agents.dispatch:{}` renders `{}` (its single field
+  carries `omitempty`), and a one-field dispatch rule gains `"when":{}`.
+- Mechanism: `config.go:439` (`Routing *RoutingConfig`, `json:"routing,omitempty"`) and
+  `:272` (`Dispatch *DispatchConfig`, `json:"dispatch,omitempty"`). `encoding/json` allocates a
+  fresh element for a document object at a nil pointer; `json.Marshal` writes every field the
+  omit options cannot drop. `RoutingConfig`'s three fields carry none; `DispatchConfig`'s does.
+- Enumeration, checked against the current dump and the Go struct definitions as the issue
+  requires: exactly six *struct* positions are absent from `defaults.json` -- the two pointers
+  above, and four `SecureString` positions (`tools.skills.github.token`,
+  `tools.web.baidu_search.api_key`, `tools.web.gemini.api_key`,
+  `tools.web.glm_search.api_key`). The four are owned by the credential path: the walk's
+  `OWNED_ELEM` excludes them, and a non-string there is refused by `misplaced_typed_values`
+  before the walk runs anyway (measured both sides). The other absent positions are scalars,
+  maps and slices -- the scalar needs no materialisation, and the map and slice positions are
+  the entry arms' own. The five nulls `defaults.json` does carry are list positions, which the
+  entry arms adopt by their element schema.
+- Corpus coverage: of the 219 cases in `config_load_save.json`, zero mention `routing`, and all
+  24 `dispatch` hits are legacy-bindings migration cases in which the migration writes the
+  dispatch section. The oracle's operations are limited to write_file/load/save/defaults, so it
+  cannot emit a defaults-nil object shape today; the family tracker is picoclaw#47, filed in the
+  D-0007 deferral pattern, and the behaviour is pinned in-crate until the fixture carries it.
+- Port side before the fix: `{}` for the empty shape, the document's own subset for a partial
+  one, document order throughout, and a save writing `{}`. The refusal verdicts and the masked
+  secret (`tools.web.gemini.api_key` absent from both renderings) already agreed.
+- The legacy-bindings dispatch cases exercise the new arm through the migration path: the
+  migration writes the dispatch section before the walk, and the replay keeps them green.
+
+Options:
+
+1. Extend the walk with a pointer-struct arm keyed on the defaults document: a document object
+   at a struct position the defaults document leaves nil (absent or null) is adopted against
+   that struct's own schema by the existing `adopt`, excluding the owned names. `zero_fill`
+   threads the defaults document through the walk; `defaults_nil` reads null and absent alike.
+   Pin the measured shapes in-crate and file the corpus-family tracker on picoclaw.
+2. Hand-keep a list of pointer-struct field paths (`agents.defaults.routing`,
+   `agents.dispatch`) and arm on it.
+3. Fix only the load-side rendering and leave the save side writing `{}`.
+
+Chose: option 1.
+
+Why the tie-break selected it: option 2 is the hand-kept list this repo's walk design exists to
+avoid -- D-0015's rationale is that the Go dump is the source of truth and a list drifts
+silently when a pointer field is added. The defaults document is the same information Go's
+`DefaultConfig()` carries, and it is already loaded (`load` reads `defaults.json`), so the
+enumeration is measured rather than asserted -- and the six-position class is closed, not
+open-ended: two pointers and four owned `SecureString`s. Option 3 leaves the save side
+divergent: Go's save writes the materialised struct (measured), so the file a user's next start
+reads would be one the port itself renders as `{}`. Option 1's arm reuses `adopt`, is keyed on
+data already in hand, and its exclusion is the walk's existing `OWNED_ELEM` -- verified by pins
+rather than trusted.
+
+Gates after the fix: fmt 0; clippy 0 (6 of 6 crates, forced re-check, `-D warnings`);
+`cargo test --all-targets` 0 (all suites, including the six new pins in
+`crates/crab-config/tests/pointer_struct_positions.rs` and the six `zerofill_entries` controls);
+fixtures 0 (6 files, 219 config cases); the replay under `--nocapture` reads "219 of 219 cases
+match Go byte for byte" with no case listed as unported.
+
+Checkpoint: 021353a, recorded before the edit.
+
+Decision: D-0017

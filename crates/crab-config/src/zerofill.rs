@@ -31,7 +31,7 @@
 //! | s6 | `agents.list = [{id,model:{primary},subagents}]` | `[{"id":"a1","model":"m","subagents":{"allow_agents":["b"]}}]` -- nested structs decode into the fresh entry, and `model` collapses through its marshaller |
 //! | s7 | `agents.dispatch.rules = [{agent:"x"}]` | `{"rules":[{"agent":"x","when":{}}]}` -- `when` is a value struct whose every field is omitempty, so its zero renders `{}` |
 //! | s8 | `agents.dispatch = {}` | `{}` -- every field of DispatchConfig is omitempty |
-//! | s9 | `agents.defaults.routing = {}` | `{"enabled":false,"light_model":"","threshold":0}` -- **divergent, out of scope**: a *struct position*, not an entry; see D-0015 |
+//! | s9 | `agents.defaults.routing = {}` | `{"enabled":false,"light_model":"","threshold":0}` -- a *struct position*: the pointer-struct arm below materialises it (rusty-crab#53, D-0017) |
 //! | s10 | `isolation.expose_paths = [{mode,source}]` | `[{"source":"s","mode":"m"}]` -- declaration order; `target` omitted at zero |
 //! | s11 | `hooks.processes.p1 = {command:["c"]}` | `{"p1":{"enabled":false,"command":["c"]}}` |
 //! | s12 | `hooks.builtins.b1 = {}` | `{"b1":{"enabled":false}}` |
@@ -39,7 +39,9 @@
 //! The corpus does not grade any of these positions today (no case adds an MCP server,
 //! a hook, or an expose path; its `agents.list` and `dispatch.rules` entries are
 //! complete), so this walk is graded only by the in-crate pins below -- the same
-//! D-0007 situation as #49's env shim.
+//! D-0007 situation as #49's env shim. The routing shape is the exception that proved
+//! the rule: #53 extended the walk to struct positions and filed the corpus family
+//! tracker on picoclaw, so its pins live in `tests/pointer_struct_positions.rs`.
 //!
 //! # The skip table
 //!
@@ -68,6 +70,35 @@
 //! field without omitempty would render `null` in Go where this walk renders the
 //! struct's zeros -- no position in the current dump combines the two (the nil-pointer
 //! fields s5/s6 found, `Model` and `Subagents`, are both omitempty).
+//!
+//! # Pointer-struct positions
+//!
+//! A struct *position* the defaults document leaves out is a nil pointer in Go
+//! (`Routing *RoutingConfig` at `config.go:439`, `Dispatch *DispatchConfig` at
+//! `:272` -- both `omitempty`, so the nil renders nothing and the port's absent key
+//! agrees), and a document object at such a position meets `encoding/json` allocating
+//! a fresh element and decoding the document's bytes into it: the fields the document
+//! omits come back at Go's zero, in declaration order. The walk therefore adopts a
+//! document object at a defaults-nil struct position against the element schema --
+//! the same rebuild a map entry gets (rusty-crab#53, D-0017).
+//!
+//! The rule is keyed on the defaults document, not on a hand-kept list of pointer
+//! fields, because `encoding/json` never omits a value-struct field: a struct position
+//! the defaults omit is either a nil pointer -- the case this arm materialises -- or a
+//! type whose emission a custom marshaller owns (`SecureString`, whose zero renders
+//! nothing through `omitzero`), and the latter is the skip table's job, excluded here
+//! by the same `OWNED_ELEM` names. Verified against the current dump and the Go
+//! structs before the arm was trusted: exactly six *struct* positions are absent
+//! from the defaults document -- the two pointers above and four `SecureString`
+//! positions (`tools.skills.github.token` and the three `tools.web.*.api_key`
+//! that carry no `api_keys` sibling) -- and a document object at a `SecureString`
+//! position is refused by `misplaced_typed_values` before the walk runs anyway.
+//! The other absent positions are scalars, maps and slices: the scalar needs no
+//! materialisation, and the map and slice positions are the entry arms' own. The
+//! five nulls the defaults table does carry are list positions, which the entry
+//! arms adopt by their element schema and never consult the defaults tree for; a
+//! struct position carrying `null` in the defaults would be the same nil pointer
+//! rendered without `omitempty`, and `defaults_nil` reads it as nil too.
 
 use crate::doc::Doc;
 use crate::schema::Schema;
@@ -82,26 +113,44 @@ const OWNED_ELEM: &[&str] = &[
 
 /// Materialise every document-added entry the schema describes.
 ///
-/// `document` is the post-merge, post-shim document and `schema` the crate's config
-/// schema; the walk descends the document's own structure, adopting entries at the
-/// in-scope map/slice positions. Idempotent in effect: an entry the document already
-/// spells completely is rebuilt to the same value, and a position the document does
-/// not mention is untouched.
-pub(crate) fn zero_fill(document: &mut Doc, schema: &Schema) {
-    fill(document, schema);
+/// `document` is the post-merge, post-shim document, `schema` the crate's config
+/// schema, and `defaults` the defaults document the merge started from: the walk
+/// descends the document's own structure, adopting entries at the in-scope
+/// map/slice positions and document objects at the struct positions the defaults
+/// leave nil. Idempotent in effect: an entry the document already spells completely
+/// is rebuilt to the same value, and a position the document does not mention is
+/// untouched.
+pub(crate) fn zero_fill(document: &mut Doc, schema: &Schema, defaults: &Doc) {
+    fill(document, schema, Some(defaults));
 }
 
 /// Descend the document's own structure to the positions that hold entries.
-fn fill(doc: &mut Doc, schema: &Schema) {
-    match (doc, schema) {
+fn fill(doc: &mut Doc, schema: &Schema, defaults: Option<&Doc>) {
+    // `&mut *doc`, not `doc`: the pointer-struct arm below replaces the whole `Doc`
+    // through the parameter, and a tuple scrutinee would have moved it.
+    match (&mut *doc, schema) {
+        // A struct position the defaults document leaves nil is a Go pointer: decoding
+        // a document object into it allocates a fresh element and decodes the
+        // document's bytes into it, so the object is adopted whole -- the same rebuild
+        // a map entry gets, and the fields the document omitted come back at Go's zero
+        // (rusty-crab#53, D-0017). The owned element types stay out, as above: their
+        // positions belong to a typed path, and no position of one is reachable here
+        // anyway -- a document object at a `SecureString` position is refused by
+        // `misplaced_typed_values` before the walk runs.
+        (Doc::Object(_), Schema::Struct { name, .. })
+            if defaults_nil(defaults) && !matches!(name, Some(n) if OWNED_ELEM.contains(n)) =>
+        {
+            let taken = std::mem::replace(doc, Doc::Null);
+            *doc = adopt(taken, schema);
+        }
         // A struct position: descend into the keys the document carries. A key the
         // document does not carry needs no work here -- merge_over has already put the
-        // default in its place, and a pointer struct the defaults leave nil is the
-        // struct-position gap, out of scope (D-0015).
+        // default in its place.
         (Doc::Object(entries), Schema::Struct { .. }) => {
             for (key, value) in entries.iter_mut() {
                 if let Some(child) = schema.field(key) {
-                    fill(value, child);
+                    let child_defaults = defaults.and_then(|d| d.get(key));
+                    fill(value, child, child_defaults);
                 }
             }
         }
@@ -122,6 +171,19 @@ fn fill(doc: &mut Doc, schema: &Schema) {
         }
         // Scalars, and the owned positions, pass through.
         _ => {}
+    }
+}
+
+/// Whether the defaults document leaves this position nil -- absent, or null.
+///
+/// A struct position renders nothing in the defaults when the Go field is a nil
+/// pointer with `omitempty` -- both of today's are, routing and dispatch -- and
+/// renders `null` when it is a nil pointer without one; either way Go allocates a
+/// fresh element when the document supplies an object, so both readings are nil here.
+fn defaults_nil(defaults: Option<&Doc>) -> bool {
+    match defaults {
+        None | Some(Doc::Null) => true,
+        Some(_) => false,
     }
 }
 
