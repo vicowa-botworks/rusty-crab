@@ -1086,6 +1086,12 @@ render nothing in Go where the arm renders the document's subset) so a future du
 addition is re-checked before the arm is trusted with it. The test file's claim that
 t7/t8 pin the arm's exclusion is retracted: mutation-proven false -- narrowing the
 exclusion leaves the whole suite green, because no reachable shape exercises it. The
+tie-break rationale above -- "the six-position class is closed, not open-ended: two
+pointers and four owned `SecureString`s" -- carries the same discredited composition; the
+corrected class is 38 positions (two pointers, six `SecureString`s, thirty
+`ModelStreamingConfig`), and it remains closed for the arm's purposes: the extra 32 are
+unreachable, as the module doc records, so the tie-break's conclusion stands on the
+corrected composition rather than the retracted one. The
 decision -- the defaults-keyed pointer-struct arm -- and its measured behaviour stand; no
 code path changed.
 

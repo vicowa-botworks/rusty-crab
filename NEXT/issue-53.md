@@ -88,8 +88,8 @@ direct measurement rather than on faith, and delivered.
 
 ## Correction (a later unit, issue-53-record branch)
 
-The six-position enumeration above -- and the "six-position enumeration" bullet in
-"Deliverable" -- is discredited; do not re-derive from it. The struct-only descent
+The six-position enumeration above -- and the two "six-position enumeration" bullets under
+"What this branch shipped" -- is discredited; do not re-derive from it. The struct-only descent
 conflated *walk reachability* with *schema positions*: it finds exactly six because it
 never enters list entries, which is why it missed the 30 `model_list[*].streaming`
 positions and the two `tools.skills.registries[*].auth_token` positions. The full
