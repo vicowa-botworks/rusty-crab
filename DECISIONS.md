@@ -1060,6 +1060,29 @@ Gates after the fix: fmt 0; clippy 0 (6 of 6 crates, forced re-check, `-D warnin
 fixtures 0 (6 files, 219 config cases); the replay under `--nocapture` reads "219 of 219 cases
 match Go byte for byte" with no case listed as unported.
 
+Correction, measured after the merge (PR #55) by the adversarial review and recorded here
+per the D-0006 precedent: the enumeration bullet above is inaccurate as written. Re-running
+the check the issue requires -- every struct position the schema describes against the
+defaults document, list positions expanded across all default entries -- finds **36** absent
+struct positions, not six: the two pointers, the four `SecureString` positions, and the 30
+`model_list[*].streaming` positions (one per default model entry). `ModelStreamingConfig` is
+a *value* struct carrying `json:"streaming,omitzero"` and an `IsZero()` method
+(`config.go:770-777`, `:807` at the pin), so the premise this entry gave -- that
+`encoding/json` never omits a value-struct field -- is false, and the sentence "the other
+absent positions are scalars, maps and slices" misclassifies the 30. The arm's firing set is
+still exactly the two pointers: the four `SecureString` positions are excluded by the
+`OWNED_ELEM` guard and refused before the walk runs in any case (the unknown-field pass for
+keyed objects, `misplaced_typed_values` for empty ones -- the entry named only the latter),
+and the walk never visits the `model_list` entries at all, because their element `ModelConfig`
+is an owned name and the slice arm does not descend. The safety of the rule rests on those
+ownership facts, not on the marshal behaviour; the module doc now says so and names the
+failure mode (a defaults-nil value struct with `omitzero` would render nothing in Go where
+the arm renders the document's subset) so a future dump addition is re-checked before the arm
+is trusted with it. The test file's claim that t7/t8 pin the arm's exclusion is retracted:
+mutation-proven false -- narrowing the exclusion leaves the whole suite green, because no
+reachable shape exercises it. The decision -- the defaults-keyed pointer-struct arm -- and
+its measured behaviour stand; no code path changed.
+
 Checkpoint: 021353a, recorded before the edit.
 
 Decision: D-0017
