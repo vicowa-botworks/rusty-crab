@@ -37,11 +37,19 @@
 //! `agents.dispatch` is a defaults-nil struct position too, and those pins grade that the
 //! arm rebuilds the complete entry to the same value.
 //!
-//! The class is closed, not open-ended: exactly six *struct* positions are absent from the
-//! defaults document -- the two pointers (`agents.defaults.routing`, `agents.dispatch`)
-//! and four `SecureString` positions (`tools.skills.github.token`,
-//! `tools.web.{baidu_search,gemini,glm_search}.api_key`) -- and the walk excludes the
-//! owned names, so t7/t8 pin the exclusion rather than trusting it.
+//! The class as corrected by the adversarial reviews (D-0017's correction paragraph): 38
+//! *struct* positions are absent from the defaults document -- the two pointers
+//! (`agents.defaults.routing`, `agents.dispatch`), six `SecureString` positions
+//! (`tools.skills.github.token`, `tools.web.{baidu_search,gemini,glm_search}.api_key`,
+//! and the two `tools.skills.registries[*].auth_token`, whose list-form element the
+//! name-keyed defaults expand), and the 30 `model_list[*].streaming` positions. The arm's
+//! firing set is the two pointers: the `SecureString` positions are excluded by the
+//! `OWNED_ELEM` guard and refused before the walk runs in any case, and the walk never
+//! visits the `model_list` or `registries` entries at all (their elements, `ModelConfig`
+//! and `SkillRegistryConfig`, are owned names, so the slice arm does not descend). t7/t8
+//! are agreement controls on the pre-walk refusals -- they do not observe the arm's
+//! exclusion, which no reachable shape can exercise (mutation-proven: narrowing the
+//! exclusion leaves the whole suite green).
 
 use std::fs;
 use std::path::Path;
@@ -169,10 +177,12 @@ fn a_non_object_routing_is_refused_and_writes_nothing() {
 
 #[test]
 fn secure_string_positions_are_not_materialised() {
-    // t7/t8: the exclusion control. The four `SecureString` struct positions are absent
+    // t7/t8: the exclusion control. The six `SecureString` struct positions are absent
     // from the defaults too, but they belong to the credential path: a string loads and
     // renders absent (Go masks it out of the JSON value), and an object is refused before
-    // the walk runs. The walk's owned-name exclusion keeps it out of both.
+    // the walk runs -- the unknown-field pass for keyed objects, `misplaced_typed_values`
+    // for empty ones. These pins grade the refusals; the walk's owned-name exclusion is
+    // defense-in-depth behind them, and no reachable shape exercises it.
     let dir = tempfile::tempdir().expect("tempdir");
     let now = rendered(
         dir.path(),

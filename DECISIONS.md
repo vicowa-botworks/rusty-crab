@@ -1060,6 +1060,41 @@ Gates after the fix: fmt 0; clippy 0 (6 of 6 crates, forced re-check, `-D warnin
 fixtures 0 (6 files, 219 config cases); the replay under `--nocapture` reads "219 of 219 cases
 match Go byte for byte" with no case listed as unported.
 
+Correction, measured after the merge (PR #55) by the adversarial review and recorded here
+per the D-0006 precedent: the enumeration bullet above is inaccurate as written. Re-running
+the check the issue requires -- every struct position the schema describes against the
+defaults document, list positions expanded across all default entries -- finds **38** absent
+struct positions, not six: the two pointers, the six `SecureString` positions, and the 30
+`model_list[*].streaming` positions (one per default model entry). The six `SecureString`s
+are `tools.skills.github.token`, the three `tools.web.*.api_key` without an `api_keys`
+sibling, and the two `tools.skills.registries[*].auth_token` -- the registries position is
+a schema slice whose defaults are a name-keyed dict, but the dump generator documents the
+dict form as the slice's serialization (`schema_dump.go:243-252`), so both list shapes
+expand into their element positions. `ModelStreamingConfig` is a *value* struct carrying
+`json:"streaming,omitzero"` and an `IsZero()` method (`config.go:770-777`, `:807` at the
+pin), so the premise this entry gave -- that `encoding/json` never omits a value-struct
+field -- is false, and the sentence "the other absent positions are scalars, maps and
+slices" misclassifies the 30. The arm's firing set is still exactly the two pointers: the
+six `SecureString` positions are excluded by the `OWNED_ELEM` guard and refused before the
+walk runs in any case (the unknown-field pass for keyed objects, `misplaced_typed_values`
+for empty ones -- the entry named only the latter), and the walk never visits the
+`model_list` or `registries` entries at all, because their elements `ModelConfig` and
+`SkillRegistryConfig` are owned names and the slice arm does not descend. The safety of
+the rule rests on those ownership facts, not on the marshal behaviour; the module doc now
+says so and names the failure mode (a defaults-nil value struct with `omitzero` would
+render nothing in Go where the arm renders the document's subset) so a future dump
+addition is re-checked before the arm is trusted with it. The test file's claim that
+t7/t8 pin the arm's exclusion is retracted: mutation-proven false -- narrowing the
+exclusion leaves the whole suite green, because no reachable shape exercises it. The
+tie-break rationale above -- "the six-position class is closed, not open-ended: two
+pointers and four owned `SecureString`s" -- carries the same discredited composition; the
+corrected class is 38 positions (two pointers, six `SecureString`s, thirty
+`ModelStreamingConfig`), and it remains closed for the arm's purposes: the extra 32 are
+unreachable, as the module doc records, so the tie-break's conclusion stands on the
+corrected composition rather than the retracted one. The
+decision -- the defaults-keyed pointer-struct arm -- and its measured behaviour stand; no
+code path changed.
+
 Checkpoint: 021353a, recorded before the edit.
 
 Decision: D-0017

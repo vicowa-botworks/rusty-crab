@@ -85,3 +85,23 @@ direct measurement rather than on faith, and delivered.
   six-position re-derivation), `zerofill.rs.bak` (the mutation-check backup,
   restored), and the gate logs. The durable record is D-0017, the walk, the
   pins, and the module docs.
+
+## Correction (a later unit, issue-53-record branch)
+
+The six-position enumeration above -- and the two "six-position enumeration" bullets under
+"What this branch shipped" -- is discredited; do not re-derive from it. The struct-only descent
+conflated *walk reachability* with *schema positions*: it finds exactly six because it
+never enters list entries, which is why it missed the 30 `model_list[*].streaming`
+positions and the two `tools.skills.registries[*].auth_token` positions. The full
+enumeration the issue requires -- every struct position against the defaults document,
+list positions expanded across all default entries in whichever form the defaults carry
+them (the dict-form `registries` defaults included; `schema_dump.go:243-252` documents
+the dict form as the slice's serialization) -- finds **38** absent struct positions: the
+two pointers, six `SecureString`s, and 30 `model_list[*].streaming`. The arm's firing set
+is still exactly the two pointers: the `SecureString` positions are owned and refused
+before the walk runs, and the walk does not descend into `model_list` or `registries`
+entries (owned element names). The corrected record lives in D-0017's correction
+paragraph, the `zerofill.rs` module doc, and the `pointer_struct_positions.rs` header
+(commit `81931c9` and its follow-up on `issue-53-record`). The `enumerate.py` referenced
+above is scratch and implements the flawed six-finding descent; the corrected derivation
+is in this unit's scratch (`enum53b.py`), not the tree.

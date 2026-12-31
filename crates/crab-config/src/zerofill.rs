@@ -83,22 +83,49 @@
 //! the same rebuild a map entry gets (rusty-crab#53, D-0017).
 //!
 //! The rule is keyed on the defaults document, not on a hand-kept list of pointer
-//! fields, because `encoding/json` never omits a value-struct field: a struct position
-//! the defaults omit is either a nil pointer -- the case this arm materialises -- or a
-//! type whose emission a custom marshaller owns (`SecureString`, whose zero renders
-//! nothing through `omitzero`), and the latter is the skip table's job, excluded here
-//! by the same `OWNED_ELEM` names. Verified against the current dump and the Go
-//! structs before the arm was trusted: exactly six *struct* positions are absent
-//! from the defaults document -- the two pointers above and four `SecureString`
-//! positions (`tools.skills.github.token` and the three `tools.web.*.api_key`
-//! that carry no `api_keys` sibling) -- and a document object at a `SecureString`
-//! position is refused by `misplaced_typed_values` before the walk runs anyway.
-//! The other absent positions are scalars, maps and slices: the scalar needs no
-//! materialisation, and the map and slice positions are the entry arms' own. The
-//! five nulls the defaults table does carry are list positions, which the entry
-//! arms adopt by their element schema and never consult the defaults tree for; a
-//! struct position carrying `null` in the defaults would be the same nil pointer
-//! rendered without `omitempty`, and `defaults_nil` reads it as nil too.
+//! fields. Verified against the current dump and the Go structs before the arm was
+//! trusted -- and re-verified after two adversarial review rounds (rusty-crab#53,
+//! D-0017's correction): exactly 38 *struct* positions are absent from the
+//! defaults document, and the arm's firing set is the two pointers. The 38 break
+//! down as:
+//!
+//! * the two pointers above (`RoutingConfig`, `DispatchConfig`) -- the arm's;
+//! * six `SecureString` positions: `tools.skills.github.token`, the three
+//!   `tools.web.*.api_key` that carry no `api_keys` sibling, and the two
+//!   `tools.skills.registries[*].auth_token` -- excluded by the `OWNED_ELEM`
+//!   guard, and unreachable in practice anyway: a document object at a
+//!   `SecureString` position is refused before the walk runs, the unknown-field
+//!   pass for keyed objects (`Error::UnknownField`) and `misplaced_typed_values`
+//!   for empty ones (`Error::TypeMismatch`);
+//! * the 30 `model_list[*].streaming` positions -- one per default model entry,
+//!   `ModelStreamingConfig`, a *value* struct carrying `json:"streaming,omitzero"`
+//!   and an `IsZero()` method (`config.go:770-777`, `:807` at the pin). The walk
+//!   never visits them: `model_list`'s element is `ModelConfig`, an owned name, so
+//!   the slice arm's `materialisable` guard fails and the position falls through to
+//!   the no-op arm -- the walk does not descend into model entries at all.
+//!
+//! The two list shapes count the same way: `model_list` carries list-form defaults
+//! and `tools.skills.registries` name-keyed dict-form defaults, but the dump
+//! generator documents the dict form as the slice's serialization
+//! (`schema_dump.go:243-252`), so both expand into their element positions. The
+//! first version of this record claimed six absent positions and the second 36 --
+//! both undercounts: the six conflated walk reachability with schema positions, and
+//! the 36 expanded `model_list` but skipped the dict-form `registries`. The claim
+//! that `encoding/json` never omits a value-struct field is false too: the dump
+//! itself carries `omit="omitzero"`, and the failure mode is real -- a
+//! defaults-nil *value* struct with `omitzero` renders nothing in Go when the value
+//! is zero, while the arm would render the document's subset. The arm is safe
+//! today because of the ownership facts above, not the marshal behaviour -- a
+//! future dump that adds a defaults-nil, non-owned struct position reachable by
+//! struct descent must be re-checked against this paragraph before the arm is
+//! trusted with it. The other absent positions are scalars, maps and slices: the
+//! scalar needs no materialisation, and the map and slice positions are the entry
+//! arms' own. The five nulls the defaults table does carry are list positions
+//! whose element is a scalar -- the entry arms' guard admits struct elements only,
+//! so those positions pass through the walk untouched and nothing consults the
+//! defaults tree for them; a struct position carrying `null` in the defaults would
+//! be the same nil pointer rendered without `omitempty`, and `defaults_nil` reads
+//! it as nil too.
 
 use crate::doc::Doc;
 use crate::schema::Schema;
@@ -135,8 +162,9 @@ fn fill(doc: &mut Doc, schema: &Schema, defaults: Option<&Doc>) {
         // a map entry gets, and the fields the document omitted come back at Go's zero
         // (rusty-crab#53, D-0017). The owned element types stay out, as above: their
         // positions belong to a typed path, and no position of one is reachable here
-        // anyway -- a document object at a `SecureString` position is refused by
-        // `misplaced_typed_values` before the walk runs.
+        // anyway -- a document object at a `SecureString` position is refused before
+        // the walk runs, the unknown-field pass for keyed objects and
+        // `misplaced_typed_values` for empty ones.
         (Doc::Object(_), Schema::Struct { name, .. })
             if defaults_nil(defaults) && !matches!(name, Some(n) if OWNED_ELEM.contains(n)) =>
         {
