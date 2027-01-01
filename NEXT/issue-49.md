@@ -120,10 +120,23 @@ wording item's tracking half, and carries the rest forward.
   `ParseError`/`AggregateError` read from the module cache at
   `/home/aibot/go/pkg/mod/github.com/caarlos0/env/v11@v11.4.1/`; the port's
   `apply_root_pass` aggregate, `Error::Env`'s verbatim render, and the
-  `root_pass_writes_and_refuses` pin), the reason (the dump's rows carry neither the
-  Go field name nor the reflect type), the blast radius, and the closure condition:
-  picoclaw#42's rows carrying both names, then a wording pass graded by the
-  env-carrying family (picoclaw#46).
+  `root_pass_writes_and_refuses` pin), the reason, the blast radius, and the
+  closure condition -- the reason and the closure were corrected after the review
+  round recorded below.
+- Correction, after the adversarial review round on this branch: the entry first
+  claimed the dump's rows carry neither the Go field name nor the reflect type. The
+  field-name half was false -- every one of the 214 rows carries `go` (the Go field
+  name; D-0005 already listed it; the generator's comment says it is what
+  env.Parse's error message names), and the port's `EnvRow` simply does not parse
+  it. The type half was sharpened: the `type` column carries the parser's target
+  type -- equal to the reflect type's string for the basic kinds, `[]string` and
+  `json.RawMessage`, but `Name:underlying` for the three named types (35 rows),
+  where Go renders the reflect type (`config.SecureString` and kin), and
+  TextUnmarshaler failures render through `newParseError` too. D-0018 carries the
+  correction paragraph; the divergence entry is corrected in place. The wording
+  pass's blocker is re-derived: not "the names are missing" but "the port does not
+  parse the name it has, and for the named-type rows the type it has is not the
+  form Go renders."
 - Re-measured live before judging what the tick owed (the pages above predate all
   of this):
   - picoclaw#42 (the analyzer, item 3's blocker): OPEN, CHANGES_REQUESTED. The
@@ -139,9 +152,11 @@ wording item's tracking half, and carries the rest forward.
     port's shim wiring sits at the same stage of the pin's load ladder
     (`env.Parse` -> shim -> `InitChannelList`).
 - Still owed, carried forward:
-  - The wording pass itself (item 3's closing half): waits on picoclaw#42's rows
-    carrying the Go field name and reflect type, then the wording pass graded by
-    picoclaw#46's family. The divergence entry now names this closure.
+  - The wording pass itself (item 3's closing half): waits on the dump carrying the
+    reflect type's string for the named-type rows (the field-name half is carried
+    today; the port must parse `go`), then the wording pass graded by picoclaw#46's
+    family, whose cases must record the error text -- today's fixture schema records
+    `error_op_index` and no text. The divergence entry names this closure.
   - The fixture bump when picoclaw#46's family lands (one corpus change at a time,
     per rusty-crab#32's precedent).
   - A review on this PR. Requesting one is the supervisor's verb.

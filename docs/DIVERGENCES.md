@@ -408,9 +408,9 @@ this file as long as observable behaviour is identical. They belong in
   `parse error on field "<field>" of type "<type>": <inner>` (`ParseError.Error`,
   read from the module cache at
   `/home/aibot/go/pkg/mod/github.com/caarlos0/env/v11@v11.4.1/error.go`) -- and
-  several failures render as `env: <first>;<second>` (`AggregateError.Error`, the
-  trailing `;` trimmed), the walk collecting every failure before refusing
-  (`doParse`, `env.go`). Measured end to end on picoclaw#42's review
+  several failures render as `env: <first>; <second>` (`AggregateError.Error` writes
+  `" %v;"` per error and trims the trailing `;`), the walk collecting every failure
+  before refusing (`doParse`, `env.go`). Measured end to end on picoclaw#42's review
   (reviewer-run): `PICOCLAW_GATEWAY_PORT=not-a-number` refuses with `parse error on
   field "Port" of type "int"`.
 - Rust: `apply_root_pass` (`crates/crab-config/src/env.rs`) collects one
@@ -422,17 +422,24 @@ this file as long as observable behaviour is identical. They belong in
   read, Go names the struct field. Pinned by `root_pass_writes_and_refuses`, which
   asserts the refusal names the variable.
 - Why: Go's sentence needs the Go field name and the reflect type on each row, and
-  the generated table carries neither -- the rows are the variable, the document
-  path, the pass and the type kind. Inventing the names from the paths would be the
-  fabricated-wrapper failure one layer deeper, and no corpus case could catch it: a
-  failing case records `error_op_index` and no text at all. The recorded position
-  (D-0009, D-0018) is that the port surfaces its own aggregate as-is.
+  the generated table carries neither in renderable form: the field name rides in a
+  `go` key on every row that the port's `EnvRow` does not parse, and the `type`
+  column carries the parser's target type -- which equals the reflect type's string
+  for the basic kinds, `[]string` and `json.RawMessage`, but reports `Name:underlying`
+  for the three named types (35 rows), where Go renders the reflect type
+  (`config.SecureString` and kin). Inventing the missing halves from the paths would
+  be the fabricated-wrapper failure one layer deeper, and no corpus case could catch
+  it: a failing case records `error_op_index` and no text at all. The recorded
+  position (D-0009, D-0018) is that the port surfaces its own aggregate as-is.
 - Blast radius: an install that sets an unparseable `PICOCLAW_*` value sees a
   different refusal sentence under the port -- and for several failures at once, a
   different joining and no `env:` prefix. The refusal itself agrees: the load fails
   and no bytes are written on either side. The corpus cannot grade the sentence, so
   no case moves whichever way the wording goes.
-- Closes with: picoclaw#42's rows carrying the Go field name and the reflect type,
-  then a wording pass rendering the same sentence, graded by the env-carrying corpus
-  family (picoclaw#46).
-- Recorded: 2027-01-01, this PR.
+- Closes with: the dump carrying the reflect type's string for the named-type rows
+  (the picoclaw#42 addition picoclaw#46's body already asks for; the field-name half
+  is carried today), then the port's wording pass -- parsing `go` and rendering the
+  sentence -- graded by the env-carrying corpus family (picoclaw#46), whose cases
+  must record the error text.
+- Recorded: 2027-01-01, this PR; corrected the same day after the review round
+  (D-0018's correction paragraph carries the measurement).

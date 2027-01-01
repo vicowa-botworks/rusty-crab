@@ -1169,6 +1169,39 @@ float-grammar entry records an env-surface divergence at the fixture's blindness
 closes on the same picoclaw#46 family. Option 2 duplicates trackers that exist and
 were re-measured open on this tick.
 
+Correction, measured after the entry was committed (adversarial review round, this
+branch): the row-shape claim above is wrong on the field-name half. Every one of the
+214 `env_index` rows carries a `go` key holding the Go struct field name -- the row
+for this entry's own example reads `{"var":"PICOCLAW_GATEWAY_PORT","path":["gateway",
+"port"],"go":"Port","type":"int","pass":"root"}`, D-0005 already lists `go` among the
+row keys, and the generator states the purpose in writing (`Go string` with
+`json:"go"` -- "Go is the Go field name: what env.Parse's error message names",
+schema_dump.go at d2e4af11). The port's `EnvRow` simply does not parse `go` -- that
+is what made the name unreachable from the port, not what kept it out of the dump.
+The type half stands but needs one sharpening: the row's `type` column carries the
+parser's target type (`Type is the type the parser targets`, schema_dump.go), which
+equals the reflect type's string for the basic kinds, `[]string` and
+`json.RawMessage`, but reports `Name:underlying` for the three named types --
+`SecureString` (28 rows), `SecureStrings:[]*SecureString` (4),
+`FlexibleStringSlice:[]string` (3) -- where Go renders the reflect type
+(`config.SecureString` and kin), and TextUnmarshaler failures render through
+`newParseError` too (caarlos0/env `env.go`), so those 35 rows cannot be rendered
+faithfully from the row's type alone.
+
+What this changes: option 3's refusal stands, but on corrected grounds -- not "the
+table carries neither name" but "the port does not parse the name the table carries,
+and for the named-type rows the type the table carries is not the form Go renders".
+The closure condition loses its field-name half and keeps the rest: the dump must
+carry the reflect type's string for the named-type rows (the picoclaw#42 addition
+picoclaw#46's body already asks for -- it records that "the Go field name and
+reflection type need to be carried on each row in picoclaw#42"), then the port's
+wording pass (parse `go`, render the sentence), graded by the env-carrying family
+(picoclaw#46), whose cases must record the error text -- today's fixture schema
+records `error_op_index` and no text. The divergence itself stands as recorded: the
+port refuses naming the variable, Go names the field; both wordings were measured.
+The `docs/DIVERGENCES.md` entry is corrected to match, and the PR carries a
+correction comment (bodies cannot be rewritten through the broker).
+
 Checkpoint: 096950d, recorded before the entry.
 
 Decision: D-0018
