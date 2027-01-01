@@ -1098,3 +1098,133 @@ code path changed.
 Checkpoint: 021353a, recorded before the edit.
 
 Decision: D-0017
+
+## D-0018 — Record the env parse-refusal wording divergence; the port keeps naming the variable until the rows carry the names
+
+Question: #49 item 3 records that the port's env parse refusal names the environment
+variable (`VAR: reason`, lines joined by newlines) while Go names the struct field and
+its reflect type (`env: parse error on field "<field>" of type "<type>": <inner>`,
+joined by `; `), and calls the wording "unreachable and untracked". The position is
+recorded (D-0009: no fabricated wrapper; the port surfaces its own aggregate), but
+`docs/DIVERGENCES.md` -- the file's own rule says every intentional difference is
+recorded there -- carries no entry for it. Where does the record belong, and does
+anything else close here?
+
+State measured before the decision (2027-01-01, this worktree):
+
+- Go's sentence, read from the module cache at
+  `/home/aibot/go/pkg/mod/github.com/caarlos0/env/v11@v11.4.1/` -- the version
+  picoclaw's `go.mod` pins (line 17): `ParseError.Error` renders
+  `parse error on field %q of type %q: %v` -- the Go struct field name and the
+  reflect type -- and `AggregateError.Error` writes `env:` plus every collected
+  error as `" %v;"`, joined by `; ` (each error prefixed by a space, the
+  trailing `;` trimmed). `doParse` (`env.go`) walks every field, aggregates
+  every failure, and returns the aggregate whenever any field fails -- so every
+  refusal carries the `env: ` prefix, a single failure included -- and the
+  continue-then-refuse shape agrees with the port's; the divergence is the name,
+  the joining, and the prefix.
+- picoclaw returns the library's error verbatim at the fixture pin:
+  `git show f2ba0c7524:pkg/config/config.go` reads `if err = env.Parse(cfg); err !=
+  nil { return nil, err }`, with `applySkillsRegistryEnvCompat(cfg)` immediately
+  after. The end-to-end quote measured on picoclaw#42's review (reviewer-run) --
+  `PICOCLAW_GATEWAY_PORT=not-a-number` refuses with `parse error on field "Port"
+  of type "int"` -- is partial: it drops the prefix and the inner sentence. The
+  full single-failure sentence, measured directly against the pinned library, is
+  `env: parse error on field "Port" of type "int": strconv.ParseInt: parsing
+  "not-a-number": invalid syntax` -- the Go field, no JSON path, prefix included.
+- The port's side, measured in this tree: `apply_root_pass` collects
+  `format!("{}: {}", row.var, reason)` per failing variable and joins the lines with
+  `\n`; the inner sentences carry Go's wording where the parser does
+  (`strconv.ParseInt: parsing "not-a-number": invalid syntax` on both sides);
+  `Error::Env` renders the payload verbatim (`Self::Env(m) => write!(f, "{m}")` in
+  `crates/crab-config/src/lib.rs`) -- the fabricated wrapper D-0009 refused stays
+  refused. The shape is pinned by `root_pass_writes_and_refuses`: "A bad value
+  refuses, and the refusal names the variable."
+- The names cannot be rendered from today's table: the dump's rows carry the
+  variable, the document path, the pass and the type kind -- not the Go struct field
+  name and not the reflect type -- the row shape #49 item 3 enumerates, and the same
+  requirement picoclaw#46's body names. The analyzer that would carry both is
+  picoclaw#42, open with CHANGES_REQUESTED.
+- No drift since the shim's verification: `git diff 614f35c7 f2ba0c7524 --
+  pkg/config/` is empty; the three commits between the shim's probe point and the
+  fixture pin touch `cmd/oracle` only.
+
+Options:
+
+1. Record the divergence in `docs/DIVERGENCES.md`: both wordings with their sources,
+   the reason (the rows carry neither name), the blast radius, and the closure
+   condition -- picoclaw#42's rows carrying the Go field name and the reflect type,
+   then a wording pass graded by the env-carrying family (picoclaw#46).
+2. File a new tracker issue for the wording. Refused before filing, per the standing
+   rule against re-filing a gap an existing tracker carries: #49 item 3 is the
+   tracked home of the wording item, picoclaw#42 the analyzer's, picoclaw#46 the
+   family's, and #49's body already sequences them.
+3. Close the gap now by rendering Go's sentence from the port's own table. Refused:
+   the table carries neither name, so the sentence cannot be rendered faithfully --
+   a name invented from the path is the fabricated-wrapper failure one layer deeper,
+   and no corpus case could catch it: a failing case records `error_op_index` and no
+   text at all.
+
+Chose: option 1.
+
+Why the tie-break selected it: option 3 proceeds on missing input (the tie-break's
+refuse-rather-than-proceed); option 1 touches one file, is reversible by `git
+revert` alone, and takes the pattern the surrounding entries already take -- the
+float-grammar entry records an env-surface divergence at the fixture's blindness and
+closes on the same picoclaw#46 family. Option 2 duplicates trackers that exist and
+were re-measured open on this tick.
+
+Correction, measured after the entry was committed (adversarial review round, this
+branch): the row-shape claim above is wrong on the field-name half. Every one of the
+214 `env_index` rows carries a `go` key holding the Go struct field name -- the row
+for this entry's own example reads `{"var":"PICOCLAW_GATEWAY_PORT","path":["gateway",
+"port"],"go":"Port","type":"int","pass":"root"}`, D-0005 already lists `go` among the
+row keys, and the generator states the purpose in writing (`Go string` with
+`json:"go"` -- "Go is the Go field name: what env.Parse's error message names",
+schema_dump.go at d2e4af11). The port's `EnvRow` simply does not parse `go` -- that
+is what made the name unreachable from the port, not what kept it out of the dump.
+The type half stands but needs one sharpening: the row's `type` column carries the
+parser's target type (`Type is the type the parser targets`, schema_dump.go), which
+equals the reflect type's string for the basic kinds, `[]string` and
+`json.RawMessage`, but reports `Name:underlying` for the three named types --
+`SecureString` (28 rows), `SecureStrings:[]*SecureString` (4),
+`FlexibleStringSlice:[]string` (3) -- where Go renders the reflect type
+(`config.SecureString` and kin), and TextUnmarshaler failures render through
+`newParseError` too (caarlos0/env `env.go`), so those 35 rows cannot be rendered
+faithfully from the row's type alone.
+
+What this changes: option 3's refusal stands, but on corrected grounds -- not "the
+table carries neither name" but "the port does not parse the name the table carries,
+and for the named-type rows the type the table carries is not the form Go renders".
+The closure condition loses its field-name half and keeps the rest: the dump must
+carry the reflect type's string for the named-type rows (the picoclaw#42 addition
+picoclaw#46's body already asks for -- it records that "the Go field name and
+reflection type need to be carried on each row in picoclaw#42"), then the port's
+wording pass (parse `go`, render the sentence), graded by the env-carrying family
+(picoclaw#46), whose cases must record the error text -- today's fixture schema
+records `error_op_index` and no text. The divergence itself stands as recorded: the
+port refuses naming the variable, Go names the field; both wordings were measured.
+The `docs/DIVERGENCES.md` entry is corrected to match, and the PR carries a
+correction comment (bodies cannot be rewritten through the broker).
+
+Correction two, measured after the review on PR #57 at head `ce32a0a`
+(hermesvicowa, 2027-01-01): the recorded Go wording dropped two things, both
+corrected in place above and in the divergence entry. (1) The joining separator
+is `; `, not `;`: `AggregateError.Error` writes `" %v;"` per error and trims the
+trailing `;`, so consecutive errors are separated by the first error's `;` plus
+the second's leading space; the question's gloss and the measured bullet above
+read `; `. (2) The `env: ` prefix rides on every refusal, a single failure
+included: `doParse` returns the aggregate whenever any field fails, so the
+single-failure sentence is `env: parse error on field "<field>" of type
+"<type>": <inner>`; the end-to-end quote above is marked partial and the full
+sentence recorded. Measured directly against the pinned library in this tick's
+scratch module (Go 1.26.8, `GOPROXY=off` against the module cache): one bad var
+renders `env: parse error on field "Port" of type "int": strconv.ParseInt:
+parsing "not-a-number": invalid syntax`; a second bad var renders the two
+sentences joined by `; `. Neither point changes the decision -- option 1
+stands, and the refusal-shape agreement, the blast radius and the closure
+condition stand with it; they are corrections to the record itself.
+
+Checkpoint: 096950d, recorded before the entry.
+
+Decision: D-0018
