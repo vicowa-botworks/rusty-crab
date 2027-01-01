@@ -103,3 +103,62 @@ carries the rest forward.
   deliverable: `/tmp/plock-unclaimed-49-6VB9eI/probe/` holds the Go measurement
   module (`run.sh`, `results/s01..s20`) and the oracle-contract harness. The
   durable record is D-0014, the shim, and the two pin files.
+
+## 2027-01-01, third tick on the same branch: the wording divergence recorded (D-0018)
+
+Written by the tick that picked up the unfinished tail of #49 after PR #56 merged
+(`402f43a`). Branch `issue-49`, same worktree, branch 0/0 with origin/main at
+start -- both earlier waves' work is merged (PR #51: tracker + residuals; PR #52:
+the shim). This section supersedes the second wave's "still owed" bullet on the
+wording item's tracking half, and carries the rest forward.
+
+- Delivered: the env parse-refusal wording divergence recorded in
+  `docs/DIVERGENCES.md` (decision D-0018) -- #49 item 3 calls it "unreachable and
+  untracked"; the position was recorded (D-0009: no fabricated wrapper) but the
+  divergence itself had no entry in the file whose own rule requires one. The entry
+  carries both wordings with their measured sources (caarlos0/env v11.4.1's
+  `ParseError`/`AggregateError` read from the module cache at
+  `/home/aibot/go/pkg/mod/github.com/caarlos0/env/v11@v11.4.1/`; the port's
+  `apply_root_pass` aggregate, `Error::Env`'s verbatim render, and the
+  `root_pass_writes_and_refuses` pin), the reason (the dump's rows carry neither the
+  Go field name nor the reflect type), the blast radius, and the closure condition:
+  picoclaw#42's rows carrying both names, then a wording pass graded by the
+  env-carrying family (picoclaw#46).
+- Re-measured live before judging what the tick owed (the pages above predate all
+  of this):
+  - picoclaw#42 (the analyzer, item 3's blocker): OPEN, CHANGES_REQUESTED. The
+    blocking finding is one false sentence in picoclaw's `schema_dump.go` map
+    bullet -- the telegram-token example conflates "not bound" with "bound but
+    masked" -- plus five non-blocking findings. The fix is picoclaw-side code,
+    outside this worktree; the directive pins this unit to this directory.
+  - picoclaw#46 (the env-carrying family, the fixture-bump blocker): OPEN, no PR
+    in flight. picoclaw#47 (the defaults-nil family): OPEN.
+  - Shim drift: none. `git diff 614f35c7 f2ba0c7524 -- pkg/config/` is empty --
+    the shim's verification point and the fixture pin carry byte-identical
+    `pkg/config`; the three commits between them touch `cmd/oracle` only. The
+    port's shim wiring sits at the same stage of the pin's load ladder
+    (`env.Parse` -> shim -> `InitChannelList`).
+- Still owed, carried forward:
+  - The wording pass itself (item 3's closing half): waits on picoclaw#42's rows
+    carrying the Go field name and reflect type, then the wording pass graded by
+    picoclaw#46's family. The divergence entry now names this closure.
+  - The fixture bump when picoclaw#46's family lands (one corpus change at a time,
+    per rusty-crab#32's precedent).
+  - A review on this PR. Requesting one is the supervisor's verb.
+- Gates at the delivery commit, each read under cargo's own exit code: fmt, clippy
+  `-D warnings` all-targets all-features, `cargo test --all-targets`, the fixtures
+  step, and the replay's case count under `--nocapture` -- see the PR body for the
+  numbers. This tick changed no code path: the diff is one DECISIONS entry and one
+  DIVERGENCES entry plus this page.
+- Constraints a stranger would break: the broker admits pushes only under
+  `refs/heads/agent/`, `refs/heads/h-` and `refs/heads/issue-`; `issue-edit` is not
+  an allowed verb, so PR bodies cannot be rewritten from this machine -- a body
+  correction means a comment. The deny table globs the whole command line, quoted
+  arguments included. `cargo` is not on a bare PATH (`~/.cargo/bin`). This repo
+  carries no allocator script and no `make verify`: the next free D- id is taken by
+  hand, above every ref (`git for-each-ref` union, working file included), and the
+  gate is CI's four steps. This tick wrote no probe files: every measurement was
+  read inline -- the module cache's `error.go`/`env.go`, `git show`/`git diff`
+  against the local picoclaw checkout at the pin -- and nothing was written to
+  scratch that the tree does not carry. The durable record
+  is D-0018 and the new divergence entry.
