@@ -1098,3 +1098,77 @@ code path changed.
 Checkpoint: 021353a, recorded before the edit.
 
 Decision: D-0017
+
+## D-0018 — Record the env parse-refusal wording divergence; the port keeps naming the variable until the rows carry the names
+
+Question: #49 item 3 records that the port's env parse refusal names the environment
+variable (`VAR: reason`, lines joined by newlines) while Go names the struct field and
+its reflect type (`env: parse error on field "<field>" of type "<type>": <inner>`,
+joined by `;`), and calls the wording "unreachable and untracked". The position is
+recorded (D-0009: no fabricated wrapper; the port surfaces its own aggregate), but
+`docs/DIVERGENCES.md` -- the file's own rule says every intentional difference is
+recorded there -- carries no entry for it. Where does the record belong, and does
+anything else close here?
+
+State measured before the decision (2027-01-01, this worktree):
+
+- Go's sentence, read from the module cache at
+  `/home/aibot/go/pkg/mod/github.com/caarlos0/env/v11@v11.4.1/` -- the version
+  picoclaw's `go.mod` pins (line 17): `ParseError.Error` renders
+  `parse error on field %q of type %q: %v` -- the Go struct field name and the
+  reflect type -- and `AggregateError.Error` renders `env:` plus every collected
+  error separated by `;` with the trailing `;` trimmed. `doParse` (`env.go`) walks
+  every field and aggregates every failure before returning, so the
+  continue-then-refuse shape agrees with the port's; the divergence is the name, the
+  joining, and the prefix.
+- picoclaw returns the library's error verbatim at the fixture pin:
+  `git show f2ba0c7524:pkg/config/config.go` reads `if err = env.Parse(cfg); err !=
+  nil { return nil, err }`, with `applySkillsRegistryEnvCompat(cfg)` immediately
+  after. The end-to-end sentence was measured on picoclaw#42's review
+  (reviewer-run): `PICOCLAW_GATEWAY_PORT=not-a-number` refuses with `parse error on
+  field "Port" of type "int"` -- the Go field, no JSON path.
+- The port's side, measured in this tree: `apply_root_pass` collects
+  `format!("{}: {}", row.var, reason)` per failing variable and joins the lines with
+  `\n`; the inner sentences carry Go's wording where the parser does
+  (`strconv.ParseInt: parsing "not-a-number": invalid syntax` on both sides);
+  `Error::Env` renders the payload verbatim (`Self::Env(m) => write!(f, "{m}")` in
+  `crates/crab-config/src/lib.rs`) -- the fabricated wrapper D-0009 refused stays
+  refused. The shape is pinned by `root_pass_writes_and_refuses`: "A bad value
+  refuses, and the refusal names the variable."
+- The names cannot be rendered from today's table: the dump's rows carry the
+  variable, the document path, the pass and the type kind -- not the Go struct field
+  name and not the reflect type -- the row shape #49 item 3 enumerates, and the same
+  requirement picoclaw#46's body names. The analyzer that would carry both is
+  picoclaw#42, open with CHANGES_REQUESTED.
+- No drift since the shim's verification: `git diff 614f35c7 f2ba0c7524 --
+  pkg/config/` is empty; the three commits between the shim's probe point and the
+  fixture pin touch `cmd/oracle` only.
+
+Options:
+
+1. Record the divergence in `docs/DIVERGENCES.md`: both wordings with their sources,
+   the reason (the rows carry neither name), the blast radius, and the closure
+   condition -- picoclaw#42's rows carrying the Go field name and the reflect type,
+   then a wording pass graded by the env-carrying family (picoclaw#46).
+2. File a new tracker issue for the wording. Refused before filing, per the standing
+   rule against re-filing a gap an existing tracker carries: #49 item 3 is the
+   tracked home of the wording item, picoclaw#42 the analyzer's, picoclaw#46 the
+   family's, and #49's body already sequences them.
+3. Close the gap now by rendering Go's sentence from the port's own table. Refused:
+   the table carries neither name, so the sentence cannot be rendered faithfully --
+   a name invented from the path is the fabricated-wrapper failure one layer deeper,
+   and no corpus case could catch it: a failing case records `error_op_index` and no
+   text at all.
+
+Chose: option 1.
+
+Why the tie-break selected it: option 3 proceeds on missing input (the tie-break's
+refuse-rather-than-proceed); option 1 touches one file, is reversible by `git
+revert` alone, and takes the pattern the surrounding entries already take -- the
+float-grammar entry records an env-surface divergence at the fixture's blindness and
+closes on the same picoclaw#46 family. Option 2 duplicates trackers that exist and
+were re-measured open on this tick.
+
+Checkpoint: 096950d, recorded before the entry.
+
+Decision: D-0018

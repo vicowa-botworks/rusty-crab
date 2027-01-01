@@ -399,3 +399,40 @@ this file as long as observable behaviour is identical. They belong in
 - Closes with: the env-carrying corpus family pinning the row's load+save bytes
   (picoclaw#46), then a `Doc` position that carries the raw bytes.
 - Recorded: 2026-12-23, this PR.
+
+### Env parse refusals name the variable, not the Go field
+
+- Go: `env.Parse` refuses through caarlos0/env v11.4.1's own wording, and picoclaw
+  returns it verbatim (`return nil, err` at the fixture pin, `pkg/config/config.go`).
+  Each field failure names the Go struct field and its reflect type --
+  `parse error on field "<field>" of type "<type>": <inner>` (`ParseError.Error`,
+  read from the module cache at
+  `/home/aibot/go/pkg/mod/github.com/caarlos0/env/v11@v11.4.1/error.go`) -- and
+  several failures render as `env: <first>;<second>` (`AggregateError.Error`, the
+  trailing `;` trimmed), the walk collecting every failure before refusing
+  (`doParse`, `env.go`). Measured end to end on picoclaw#42's review
+  (reviewer-run): `PICOCLAW_GATEWAY_PORT=not-a-number` refuses with `parse error on
+  field "Port" of type "int"`.
+- Rust: `apply_root_pass` (`crates/crab-config/src/env.rs`) collects one
+  `VAR: reason` line per failing variable and joins the lines with newlines;
+  `Error::Env` (`crates/crab-config/src/lib.rs`) renders the payload verbatim -- the
+  fabricated wrapper D-0009 refused is not carried. The inner sentence matches Go's
+  where the parser does (`strconv.ParseInt: parsing "not-a-number": invalid syntax`
+  on both sides); the name does not: the port names the environment variable it
+  read, Go names the struct field. Pinned by `root_pass_writes_and_refuses`, which
+  asserts the refusal names the variable.
+- Why: Go's sentence needs the Go field name and the reflect type on each row, and
+  the generated table carries neither -- the rows are the variable, the document
+  path, the pass and the type kind. Inventing the names from the paths would be the
+  fabricated-wrapper failure one layer deeper, and no corpus case could catch it: a
+  failing case records `error_op_index` and no text at all. The recorded position
+  (D-0009, D-0018) is that the port surfaces its own aggregate as-is.
+- Blast radius: an install that sets an unparseable `PICOCLAW_*` value sees a
+  different refusal sentence under the port -- and for several failures at once, a
+  different joining and no `env:` prefix. The refusal itself agrees: the load fails
+  and no bytes are written on either side. The corpus cannot grade the sentence, so
+  no case moves whichever way the wording goes.
+- Closes with: picoclaw#42's rows carrying the Go field name and the reflect type,
+  then a wording pass rendering the same sentence, graded by the env-carrying corpus
+  family (picoclaw#46).
+- Recorded: 2027-01-01, this PR.
