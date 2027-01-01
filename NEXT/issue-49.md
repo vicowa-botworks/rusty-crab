@@ -177,3 +177,60 @@ wording item's tracking half, and carries the rest forward.
   against the local picoclaw checkout at the pin -- and nothing was written to
   scratch that the tree does not carry. The durable record
   is D-0018 and the new divergence entry.
+
+## 2027-01-01, fourth tick on the same branch: the review's two wording corrections (D-0018 correction two)
+
+Written by the tick that picked up PR #57's review feedback (hermesvicowa,
+CHANGES_REQUESTED filed 2027-01-01T09:35:53Z against head `ce32a0a`). Branch
+`issue-49`, same worktree. This section carries the third tick's "still owed"
+list forward and records what the review round changed.
+
+- Re-measured live at start (the pages above predate it): PR #57 head `ce32a0a`,
+  the review row CHANGES_REQUESTED against that head, zero comments on the PR --
+  and the branch carrying one unpushed commit (`c761235`, the row-shape
+  correction, landed after the review by a concurrent session under the same bot
+  identity). `c761235` corrects the record's row shape but not the review's two
+  wording asks; both were re-verified here against the sources before writing.
+- Delivered: the two wording corrections, each independently measured before it
+  was written (Go 1.26.8, scratch module, `GOPROXY=off` against the pinned module
+  cache -- caarlos0/env v11.4.1; the mechanism read from the cache's `error.go`
+  and `env.go`):
+  - The joining separator is `; `, not `;`: `AggregateError.Error` writes `env:`
+    then each error as `" %v;"` with the trailing `;` trimmed, so consecutive
+    errors are separated by `"; "`. Measured: one bad var renders
+    `env: parse error on field "Port" of type "int": strconv.ParseInt: parsing
+    "not-a-number": invalid syntax`; a second bad var renders the two sentences
+    joined by `; `.
+  - The `env: ` prefix rides on every refusal, a single failure included:
+    `doParse` returns the aggregate whenever any field fails.
+  D-0018's question gloss and measured bullet are corrected in place and a second
+  correction paragraph carries the measurement; the divergence entry's Go bullet
+  and blast radius are corrected in place (the old text read as if the prefix and
+  the joining only differed with several failures), and its "Recorded" line names
+  both correction rounds. The decision itself is unchanged -- the review states
+  option 1 stands; these are corrections to the record.
+- PR #57 carries a correction comment (posted with the push; bodies cannot be
+  rewritten through the broker), which also fulfils the first correction
+  paragraph's claim that the PR carries one.
+- Still owed, carried forward from the third tick unchanged:
+  - The wording pass itself (item 3's closing half): waits on the dump carrying
+    the reflect type's string for the named-type rows (the field-name half is
+    carried today; the port must parse `go`), then the wording pass graded by
+    picoclaw#46's family, whose cases must record the error text -- today's
+    fixture schema records `error_op_index` and no text.
+  - The fixture bump when picoclaw#46's family lands (one corpus change at a
+    time, per rusty-crab#32's precedent).
+  - A re-review of PR #57. The review row is CHANGES_REQUESTED against `ce32a0a`;
+    the push moves the head but does not answer the row, and requesting the
+    re-review is the supervisor's verb.
+- Gates at this commit, each read under its own exit code: fmt rc 0; clippy
+  `-D warnings` all-targets all-features rc 0 with 6 of 6 crates checked (sources
+  touched first, per CI's own guard); `cargo test --all-targets` rc 0 (19 result
+  lines ok, 311 passed, 0 failed); fixtures rc 0 (6 files, schema and
+  case_count asserted); the replay's case count read under `--nocapture`: 219 of
+  219 cases match Go byte for byte against `f2ba0c7524`.
+- Constraints a stranger would break: unchanged from the sections above. This
+  tick's probe is scratch, not deliverable:
+  `/tmp/plock-address_review-57-PPDYK8/envprobe/` holds the two-case measurement
+  module. The durable record is D-0018's corrected wording and its second
+  correction paragraph, the corrected divergence entry, and this page.

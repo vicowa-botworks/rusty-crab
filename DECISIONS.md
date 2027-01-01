@@ -1104,7 +1104,7 @@ Decision: D-0017
 Question: #49 item 3 records that the port's env parse refusal names the environment
 variable (`VAR: reason`, lines joined by newlines) while Go names the struct field and
 its reflect type (`env: parse error on field "<field>" of type "<type>": <inner>`,
-joined by `;`), and calls the wording "unreachable and untracked". The position is
+joined by `; `), and calls the wording "unreachable and untracked". The position is
 recorded (D-0009: no fabricated wrapper; the port surfaces its own aggregate), but
 `docs/DIVERGENCES.md` -- the file's own rule says every intentional difference is
 recorded there -- carries no entry for it. Where does the record belong, and does
@@ -1116,17 +1116,22 @@ State measured before the decision (2027-01-01, this worktree):
   `/home/aibot/go/pkg/mod/github.com/caarlos0/env/v11@v11.4.1/` -- the version
   picoclaw's `go.mod` pins (line 17): `ParseError.Error` renders
   `parse error on field %q of type %q: %v` -- the Go struct field name and the
-  reflect type -- and `AggregateError.Error` renders `env:` plus every collected
-  error separated by `;` with the trailing `;` trimmed. `doParse` (`env.go`) walks
-  every field and aggregates every failure before returning, so the
-  continue-then-refuse shape agrees with the port's; the divergence is the name, the
-  joining, and the prefix.
+  reflect type -- and `AggregateError.Error` writes `env:` plus every collected
+  error as `" %v;"`, joined by `; ` (each error prefixed by a space, the
+  trailing `;` trimmed). `doParse` (`env.go`) walks every field, aggregates
+  every failure, and returns the aggregate whenever any field fails -- so every
+  refusal carries the `env: ` prefix, a single failure included -- and the
+  continue-then-refuse shape agrees with the port's; the divergence is the name,
+  the joining, and the prefix.
 - picoclaw returns the library's error verbatim at the fixture pin:
   `git show f2ba0c7524:pkg/config/config.go` reads `if err = env.Parse(cfg); err !=
   nil { return nil, err }`, with `applySkillsRegistryEnvCompat(cfg)` immediately
-  after. The end-to-end sentence was measured on picoclaw#42's review
-  (reviewer-run): `PICOCLAW_GATEWAY_PORT=not-a-number` refuses with `parse error on
-  field "Port" of type "int"` -- the Go field, no JSON path.
+  after. The end-to-end quote measured on picoclaw#42's review (reviewer-run) --
+  `PICOCLAW_GATEWAY_PORT=not-a-number` refuses with `parse error on field "Port"
+  of type "int"` -- is partial: it drops the prefix and the inner sentence. The
+  full single-failure sentence, measured directly against the pinned library, is
+  `env: parse error on field "Port" of type "int": strconv.ParseInt: parsing
+  "not-a-number": invalid syntax` -- the Go field, no JSON path, prefix included.
 - The port's side, measured in this tree: `apply_root_pass` collects
   `format!("{}: {}", row.var, reason)` per failing variable and joins the lines with
   `\n`; the inner sentences carry Go's wording where the parser does
@@ -1201,6 +1206,24 @@ records `error_op_index` and no text. The divergence itself stands as recorded: 
 port refuses naming the variable, Go names the field; both wordings were measured.
 The `docs/DIVERGENCES.md` entry is corrected to match, and the PR carries a
 correction comment (bodies cannot be rewritten through the broker).
+
+Correction two, measured after the review on PR #57 at head `ce32a0a`
+(hermesvicowa, 2027-01-01): the recorded Go wording dropped two things, both
+corrected in place above and in the divergence entry. (1) The joining separator
+is `; `, not `;`: `AggregateError.Error` writes `" %v;"` per error and trims the
+trailing `;`, so consecutive errors are separated by the first error's `;` plus
+the second's leading space; the question's gloss and the measured bullet above
+read `; `. (2) The `env: ` prefix rides on every refusal, a single failure
+included: `doParse` returns the aggregate whenever any field fails, so the
+single-failure sentence is `env: parse error on field "<field>" of type
+"<type>": <inner>`; the end-to-end quote above is marked partial and the full
+sentence recorded. Measured directly against the pinned library in this tick's
+scratch module (Go 1.26.8, `GOPROXY=off` against the module cache): one bad var
+renders `env: parse error on field "Port" of type "int": strconv.ParseInt:
+parsing "not-a-number": invalid syntax`; a second bad var renders the two
+sentences joined by `; `. Neither point changes the decision -- option 1
+stands, and the refusal-shape agreement, the blast radius and the closure
+condition stand with it; they are corrections to the record itself.
 
 Checkpoint: 096950d, recorded before the entry.
 

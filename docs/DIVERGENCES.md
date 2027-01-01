@@ -404,15 +404,20 @@ this file as long as observable behaviour is identical. They belong in
 
 - Go: `env.Parse` refuses through caarlos0/env v11.4.1's own wording, and picoclaw
   returns it verbatim (`return nil, err` at the fixture pin, `pkg/config/config.go`).
-  Each field failure names the Go struct field and its reflect type --
-  `parse error on field "<field>" of type "<type>": <inner>` (`ParseError.Error`,
-  read from the module cache at
-  `/home/aibot/go/pkg/mod/github.com/caarlos0/env/v11@v11.4.1/error.go`) -- and
-  several failures render as `env: <first>; <second>` (`AggregateError.Error` writes
-  `" %v;"` per error and trims the trailing `;`), the walk collecting every failure
-  before refusing (`doParse`, `env.go`). Measured end to end on picoclaw#42's review
-  (reviewer-run): `PICOCLAW_GATEWAY_PORT=not-a-number` refuses with `parse error on
-  field "Port" of type "int"`.
+  Every refusal carries the `env: ` prefix, a single failure included: `doParse`
+  (`env.go`) collects every field failure and returns the aggregate whenever any
+  field fails, and `AggregateError.Error` (module cache at
+  `/home/aibot/go/pkg/mod/github.com/caarlos0/env/v11@v11.4.1/error.go`) writes
+  `env:` then every error as `" %v;"` with the trailing `;` trimmed, so
+  consecutive errors are joined by `; ` (each error prefixed by a space). Each
+  field failure names the Go struct field and its reflect type (`ParseError.Error`),
+  so one failure renders as `env: parse error on field "<field>" of type
+  "<type>": <inner>` and several as `env: <first>; <second>`. Measured directly
+  against the pinned library: `PICOCLAW_GATEWAY_PORT=not-a-number` alone refuses
+  with `env: parse error on field "Port" of type "int": strconv.ParseInt: parsing
+  "not-a-number": invalid syntax` -- the earlier picoclaw#42-review quote of
+  `parse error on field "Port" of type "int"` was partial, dropping the prefix
+  and the inner sentence.
 - Rust: `apply_root_pass` (`crates/crab-config/src/env.rs`) collects one
   `VAR: reason` line per failing variable and joins the lines with newlines;
   `Error::Env` (`crates/crab-config/src/lib.rs`) renders the payload verbatim -- the
@@ -432,14 +437,18 @@ this file as long as observable behaviour is identical. They belong in
   it: a failing case records `error_op_index` and no text at all. The recorded
   position (D-0009, D-0018) is that the port surfaces its own aggregate as-is.
 - Blast radius: an install that sets an unparseable `PICOCLAW_*` value sees a
-  different refusal sentence under the port -- and for several failures at once, a
-  different joining and no `env:` prefix. The refusal itself agrees: the load fails
-  and no bytes are written on either side. The corpus cannot grade the sentence, so
-  no case moves whichever way the wording goes.
+  different refusal sentence under the port at every failure count: the port names
+  the variable and carries no `env: ` prefix, where Go names the field and its type
+  behind the prefix, and several failures join with newlines under the port where
+  Go joins with `; `. The refusal itself agrees: the load fails and no bytes are
+  written on either side. The corpus cannot grade the sentence, so no case moves
+  whichever way the wording goes.
 - Closes with: the dump carrying the reflect type's string for the named-type rows
   (the picoclaw#42 addition picoclaw#46's body already asks for; the field-name half
   is carried today), then the port's wording pass -- parsing `go` and rendering the
   sentence -- graded by the env-carrying corpus family (picoclaw#46), whose cases
   must record the error text.
-- Recorded: 2027-01-01, this PR; corrected the same day after the review round
-  (D-0018's correction paragraph carries the measurement).
+- Recorded: 2027-01-01, this PR; corrected the same day twice -- once after the
+  branch's adversarial review round (the row shape) and once after the review on
+  PR #57 at `ce32a0a` (the `; ` separator and the always-present `env: ` prefix;
+  D-0018's correction paragraphs carry the measurements).
